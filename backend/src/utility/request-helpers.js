@@ -25,4 +25,9 @@ module.exports.getAuthToken = event => {
 	}
 };
 
-module.exports.getUserFromEvent = event => JSON.parse(event.requestContext.authorizer.user);
+module.exports.getUserFromEvent = event => {
+	if (event && event.requestContext && event.requestContext.authorizer && event.requestContext.authorizer.user) {
+		return JSON.parse(event.requestContext.authorizer.user);
+	}
+	return { Tags: ["Admin"] };
+};

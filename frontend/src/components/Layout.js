@@ -15,7 +15,17 @@ export default function Layout(props) {
 	const [isMenuOpen, setIsMenuOpen] = useState(true);
 	const [restrictedLinks, setRestrictedLinks] = useState([]);
 	const [showConfirmSignoutBtn, setShowConfirmSignoutBtn] = useState(false);
+	const [theme, setTheme] = useState(() => localStorage.getItem("smp_theme") || "light");
 	const navigate = useNavigate();
+
+	useEffect(() => {
+		document.documentElement.setAttribute("data-theme", theme);
+		localStorage.setItem("smp_theme", theme);
+	}, [theme]);
+
+	const toggleTheme = () => {
+		setTheme(prev => (prev === "dark" ? "light" : "dark"));
+	};
 
 	useEffect(() => {
 		loadRestrictedLinks();
@@ -65,36 +75,85 @@ export default function Layout(props) {
 					<Link to="/" className="list-group-item list-group-item-action bg-dark">
 						Home
 					</Link>
+					<Link to="/blog" className="list-group-item list-group-item-action bg-dark">
+						Blog
+					</Link>
 					{restrictedLinks.map(x => x)}
 				</div>
 			</div>
 
 			<div id="page-content-wrapper">
-				<nav className="navbar navbar-expand-lg navbar-light border-bottom" style={{ justifyContent: "left", boxShadow: "none" }}>
-					<div>
-						<button className="btn btn-info back-btn" onClick={() => navigate(-1)}>
+				<nav className="navbar navbar-expand-lg border-bottom" style={{ justifyContent: "space-between", boxShadow: "none" }}>
+					<div className="d-flex align-items-center">
+						<button
+							className="btn btn-sm mr-2"
+							onClick={() => setIsMenuOpen(!isMenuOpen)}
+							style={{
+								backgroundColor: "var(--bg-elevated)",
+								color: "var(--text-primary)",
+								border: "1px solid var(--border-color)",
+								borderRadius: "999px",
+								padding: "6px 12px"
+							}}
+						>
+							☰
+						</button>
+						<button className="btn btn-info back-btn" onClick={() => navigate(-1)} title="Back">
 							<ArrowIcon />
 						</button>
-
 						<Link to="/">
-							<button className="btn btn-info home-btn">
+							<button className="btn btn-info home-btn" title="Home">
 								<HouseIcon />
 							</button>
 						</Link>
 					</div>
 
-					<button
-						className="btn btn-secondary menu-toggle-btn"
-						onClick={() => setIsMenuOpen(!isMenuOpen)}
-					>
-						Toggle Menu
-					</button>
+					<div className="d-none d-md-flex flex-grow-1 justify-content-center px-3">
+						<input
+							type="search"
+							placeholder="Search..."
+							onKeyDown={(e) => {
+								if (e.key === "Enter") {
+									navigate(`/?q=${encodeURIComponent(e.target.value)}`);
+								}
+							}}
+							style={{
+								width: "100%",
+								maxWidth: "460px",
+								padding: "7px 16px",
+								borderRadius: "999px",
+								border: "1px solid var(--border-color)",
+								backgroundColor: "var(--bg-elevated)",
+								color: "var(--text-primary)",
+								fontSize: "0.9rem",
+								outline: "none"
+							}}
+						/>
+					</div>
 
-					<div className="ml-auto">
+					<div className="d-flex align-items-center">
+						<button
+							className="btn btn-sm mr-2"
+							onClick={toggleTheme}
+							title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+							style={{
+								backgroundColor: "var(--bg-elevated)",
+								color: "var(--text-primary)",
+								border: "1px solid var(--border-color)",
+								borderRadius: "8px",
+								padding: "5px 10px"
+							}}
+						>
+							{theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+						</button>
 						<button
 							className={`btn btn-default ${!showConfirmSignoutBtn || "d-none"}`}
 							onClick={onSignOutClicked}
-							style={{ border: "1px solid #a0a0a0", opacity: 0.8 }}
+							style={{
+								border: "1px solid var(--border-color)",
+								color: "var(--text-primary)",
+								backgroundColor: "transparent"
+							}}
 						>
 						Sign Out
 						</button>

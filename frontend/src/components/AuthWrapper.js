@@ -36,6 +36,10 @@ export function AuthWrapper(props) {
 		}
 	};
 
+	const isAdminRoute =
+		window.location.pathname.startsWith("/upload") ||
+		window.location.pathname.startsWith("/settings");
+
 	return (
 		<div>
 			{isLoading ? (
@@ -44,7 +48,7 @@ export function AuthWrapper(props) {
 					role="status"
 					style={style.centered}
 				/>
-			) : !isAuthorized ? (
+			) : !isAuthorized && isAdminRoute ? (
 				<Login
 					processLogin={processLogin}
 					hasFailedLoginAttempts={hasFailedLoginAttempts}

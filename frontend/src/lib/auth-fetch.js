@@ -59,22 +59,18 @@ const modifyUrlBasedOnSettings = url => {
 };
 
 const getHash = () => {
-	const hash = getSavedHashFromLocalStorage();
-
-	if (hash) {
-		return hash;
-	} else {
-		throw "No saved hash found; user is not logged in";
-	}
+	return getSavedHashFromLocalStorage() || null;
 };
 
 const makeRequest = async (url, hash, method, body) => {
 	try {
+		const headers = {};
+		if (hash) {
+			headers.Authorization = hash;
+		}
 		const req = {
 			method,
-			headers: {
-				"Authorization": hash
-			}
+			headers
 		};
 
 		if (body) {

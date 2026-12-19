@@ -15,9 +15,16 @@ export function VideoPlayer() {
 	};
 
 	return (
-		<video 
-			controls 
-			className={styles["video-player"]} 
+		<video
+			controls
+			playsInline
+			preload="metadata"
+			poster={
+				video.ThumbnailName
+					? `https://${process.env.REACT_APP_imageCloudfrontDomain}/${video.ThumbnailName}`
+					: undefined
+			}
+			className={styles["video-player"]}
 			onPlay={addViewCountToVideo}
 		>
 			<source src={`https://${process.env.REACT_APP_videoCloudfrontDomain}/${video.VideoFileName}`} type="video/mp4" />

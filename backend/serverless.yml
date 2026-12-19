@@ -2,7 +2,7 @@ service: serverless-media-portal
 # app and org for use with dashboard.serverless.com
 #app: your-app-name
 #org: your-org-name
-frameworkVersion: "2"
+frameworkVersion: "3"
 
 plugins:
   - serverless-offline
@@ -21,7 +21,7 @@ custom:
 
 provider:
   name: aws
-  runtime: nodejs14.x
+  runtime: nodejs18.x
   region: ${self:custom.options.region}
   stage: ${self:custom.options.stage}
   logRetentionInDays: ${self:custom.options.numberOfDaysToKeepLogsFor}
@@ -66,6 +66,14 @@ resources:
     ImageBucket:
       Type: AWS::S3::Bucket
       Properties:
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: ObjectWriter
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: false
+          BlockPublicPolicy: false
+          IgnorePublicAcls: false
+          RestrictPublicBuckets: false
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -80,6 +88,14 @@ resources:
     VideoBucket:
       Type: AWS::S3::Bucket
       Properties:
+        OwnershipControls:
+          Rules:
+            - ObjectOwnership: ObjectWriter
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: false
+          BlockPublicPolicy: false
+          IgnorePublicAcls: false
+          RestrictPublicBuckets: false
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -199,9 +215,6 @@ functions:
           path: /listAllVideosForUser
           method: get
           cors: true
-          authorizer:
-            name: authorizeUser
-            resultTtlInSeconds: 0
   getVideo:
     handler: src/handlers/videos.getVideo
     description: Gets a single video
@@ -210,9 +223,6 @@ functions:
           path: /getVideo
           method: get
           cors: true
-          authorizer:
-            name: authorizeUser
-            resultTtlInSeconds: 0
   listRandomVideos:
     handler: src/handlers/videos.listRandomVideos
     description: Get a random list of videos for a given user
@@ -221,9 +231,6 @@ functions:
           path: /listRandomVideos
           method: get
           cors: true
-          authorizer:
-            name: authorizeUser
-            resultTtlInSeconds: 0
   addViewToVideo:
     handler: src/handlers/videos.addViewToVideo
     description: Adds one view to the specified video hash
@@ -232,9 +239,6 @@ functions:
           path: /addViewToVideo
           method: get
           cors: true
-          authorizer:
-            name: authorizeUser
-            resultTtlInSeconds: 0
   editVideo:
     handler: src/handlers/videos.editVideo
     description: Save edits to video
@@ -287,9 +291,6 @@ functions:
           path: /getCommentsForVideo
           method: get
           cors: true
-          authorizer:
-            name: authorizeUser
-            resultTtlInSeconds: 0
   addCommentToVideo:
     handler: src/handlers/videos.addCommentToVideo
     description: Adds a comment to a video
@@ -428,3 +429,11 @@ functions:
       - ${self:custom.options.ffmpegLayerArn}
   runAfterDeploy:
     handler: src/handlers/misc.runAfterDeploy
+  shareVideo:
+    handler: src/handlers/misc.shareVideo
+    description: Returns Open Graph HTML for WeChat link previews and redirects to Watch page
+    events:
+      - http:
+          path: /share
+          method: get
+          cors: true

@@ -8,6 +8,7 @@ import { createBrowserHistory } from "history";
 import { AuthWrapper } from "./components/AuthWrapper";
 import Upload from "./pages/Upload";
 import Settings from "./pages/Settings";
+import Blog from "./pages/Blog";
 import { ToastProvider } from "react-toast-notifications";
 
 export const history = createBrowserHistory({
@@ -23,6 +24,7 @@ export default function App() {
 					<Layout>
 						<Routes>
 							<Route path="/" exact element={<Browse />} />
+							<Route path="/blog" exact element={<Blog />} />
 							<Route path="/watch/:videoHash" exact element={<Watch />} />
 							<Route path="/upload" exact element={<Upload />} />
 							<Route path="/settings" exact element={<Settings />} />

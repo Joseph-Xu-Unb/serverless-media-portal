@@ -11,13 +11,15 @@ import { CommentPane } from "../components/CommentPane";
 import EditVideoButtons from "../components/EditVideoButtons";
 import VideoContext from "../components/VideoContext";
 import isUserAdmin from "../lib/is-user-admin";
+import { AiInsightsPanel } from "../components/AiInsightsPanel";
 
 const VideoMetadataContainer = styled.div`
-	background-color: #FFF;
-	border: 1px solid #ececec;
-	padding: 0.5em 1em 1em;
-	margin-top: -6px;
-	box-shadow: 1px 2px 4px 0px #e7e7e7;
+	background-color: var(--bg-surface);
+	border: 1px solid var(--border-color);
+	border-radius: 12px;
+	padding: 0.75em 1.25em 1.25em;
+	margin-top: 12px;
+	box-shadow: var(--card-shadow);
 `;
 
 const VideoTitle = styled.div`
@@ -59,6 +61,52 @@ export default function Watch() {
 	const { videoHash } = useParams();
 	const [isLoading, setIsLoading] = useState(true);
 	const [isUserAnAdmin, setIsUserAnAdmin] = useState(false);
+	const [likes, setLikes] = useState(0);
+	const [hasLiked, setHasLiked] = useState(false);
+	const [copied, setCopied] = useState(false);
+	const isWeChat = /micromessenger/i.test(navigator.userAgent);
+
+	const handleShare = async () => {
+		const shareUrl = `${window.location.origin}/share?videoHash=${videoHash}`;
+		const isWeChat = /micromessenger/i.test(navigator.userAgent);
+		if (navigator.share && !isWeChat) {
+			try {
+				await navigator.share({
+					title: video.Title || "Watch Video",
+					text: video.Description || video.Title,
+					url: shareUrl
+				});
+				return;
+			} catch {
+				// Fall back to clipboard
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(shareUrl);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 2000);
+		} catch {
+			window.prompt("Copy link to share in WeChat:", shareUrl);
+		}
+	};
+
+	useEffect(() => {
+		if (videoHash) {
+			const savedLikes = parseInt(localStorage.getItem(`smp_likes_${videoHash}`) || "0", 10);
+			const savedHasLiked = localStorage.getItem(`smp_liked_${videoHash}`) === "1";
+			setLikes(savedLikes);
+			setHasLiked(savedHasLiked);
+		}
+	}, [videoHash]);
+
+	const handleLike = () => {
+		const nextLiked = !hasLiked;
+		const nextLikes = Math.max(0, likes + (nextLiked ? 1 : -1));
+		setHasLiked(nextLiked);
+		setLikes(nextLikes);
+		localStorage.setItem(`smp_likes_${videoHash}`, String(nextLikes));
+		localStorage.setItem(`smp_liked_${videoHash}`, nextLiked ? "1" : "0");
+	};
 
 	useEffect(() => {
 		checkUserPrivledgeLevel();
@@ -97,6 +145,40 @@ export default function Watch() {
 								<div className="d-flex">
 									<VideoTitle>{video.Title}</VideoTitle>
 									<ViewCounterContainer>
+										{!isWeChat && (
+											<button
+												onClick={handleShare}
+												style={{
+													background: "var(--bg-elevated)",
+													color: "var(--text-primary)",
+													border: "1px solid var(--border-color)",
+													borderRadius: "999px",
+													padding: "4px 12px",
+													fontSize: "0.85rem",
+													fontWeight: 600,
+													marginRight: "8px",
+													cursor: "pointer"
+												}}
+											>
+												{copied ? "✓ Copied" : "↗ Share"}
+											</button>
+										)}
+										<button
+											onClick={handleLike}
+											style={{
+												background: hasLiked ? "var(--accent)" : "var(--bg-elevated)",
+												color: hasLiked ? "#fff" : "var(--text-primary)",
+												border: "1px solid var(--border-color)",
+												borderRadius: "999px",
+												padding: "4px 12px",
+												fontSize: "0.85rem",
+												fontWeight: 600,
+												marginRight: "12px",
+												cursor: "pointer"
+											}}
+										>
+											{hasLiked ? "👍 Liked" : "👍 Like"} ({likes})
+										</button>
 										<ViewCounter>
 											{`${video.ViewCount || 0} `}
 											{video.ViewCount == 1 ? "view" : "views"}
@@ -111,6 +193,8 @@ export default function Watch() {
 									<EditVideoButtons isUserAnAdmin={isUserAnAdmin} />
 								</div>
 							</VideoMetadataContainer>
+
+							<AiInsightsPanel />
 
 							<CommentPane 
 								videoHash={videoHash} 

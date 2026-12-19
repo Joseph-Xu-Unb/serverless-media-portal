@@ -1,12 +1,16 @@
 .video-player {
-    width: 100%;
-    height: 63vh;
-    max-height: 775px;
-    background-color: #000;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	max-height: 75vh;
+	background-color: #000;
+	border-radius: 12px;
+	box-shadow: var(--card-shadow);
+	outline: none;
 }
 
 @media (max-width: 767px) {
-    .video-player {
-        height: 80vh;
-    }    
+	.video-player {
+		border-radius: 8px;
+		max-height: 60vh;
+	}
 }
