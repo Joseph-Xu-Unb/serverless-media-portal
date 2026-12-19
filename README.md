@@ -25,6 +25,7 @@ This repo contains the full stack for creating a private, password-protected web
 * View counting and comments on videos
 * User accounts with simple authentication that's easy for older family members to use
 * Simple permissions system to control who can view what
+* Video watch pages include an insights panel with a generated summary and subtitle-style text based on the video's title, description, duration, and tags; the panel supports English, French, and Spanish
 * Full mobile support
 * Works within AWS's free tier (or is at least very cheap; I'll talk more about that [here](https://github.com/marknorrapscm/serverless-media-portal/blob/master/docs/technical-details.md#aws-costs))
 * [Here's a few screenshots too](https://imgur.com/a/gje6XMa)
