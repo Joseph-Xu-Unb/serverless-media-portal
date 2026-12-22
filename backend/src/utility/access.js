@@ -6,7 +6,7 @@
  */
 const VISIBILITIES = ["public", "private"];
 
-const storedVisibility = video => {
+const getVisibility = video => {
 	// A link-only setting that no longer exists. Never make such a video wider than it was asked to be.
 	if (video.Visibility === "shareable") {
 		return "private";
@@ -16,11 +16,6 @@ const storedVisibility = video => {
 	}
 	return video.Tags && video.Tags.includes("Public") ? "public" : "private";
 };
-
-// A member's video is not public until an admin has approved it
-const isPendingApproval = video => Boolean(video.NeedsApproval) && storedVisibility(video) === "public";
-
-const getVisibility = video => (isPendingApproval(video) ? "private" : storedVisibility(video));
 
 // Videos uploaded before conversion existed have no status
 const isReady = video => !video.Status || video.Status === "ready";
@@ -55,6 +50,6 @@ const isListed = (video, user) => {
 };
 
 module.exports = {
-	VISIBILITIES, storedVisibility, getVisibility, isPendingApproval, isReady, isRemoved,
+	VISIBILITIES, getVisibility, isReady, isRemoved,
 	isAdmin, isOwner, canManage, canOpenByLink, canView, isListed
 };

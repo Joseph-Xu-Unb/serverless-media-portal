@@ -71,7 +71,7 @@ Use an iPhone, an Android phone and WeChat.
 - [ ] A clip with no sound converts.
 - [ ] A copied video address without its `?Expires=...` part is refused.
 - [ ] A test member gets the email, posts, and cannot see your private videos.
-- [ ] Their public video stays hidden until you approve it.
+- [ ] Their public video appears once converted; Hide on the Moderation page takes it down.
 - [ ] A 51 MB file and a third video in one day are refused.
 - [ ] Forwarding a public video in WeChat shows the cover.
 - [ ] Double-tap, press-and-hold, the progress bar and swiping all behave.
@@ -81,7 +81,7 @@ Use an iPhone, an Android phone and WeChat.
 - Video links last about four hours. A page left open longer needs a reload.
 - The daily limit resets at midnight UTC (8 pm in New Brunswick in winter).
 - New costs: MediaConvert per minute of video, and SES per email.
-- Videos are Public or Private. Every Public video can be forwarded; a member's becomes Public
-  once you approve it.
+- Videos are Public or Private. Every Public video can be forwarded. Members' videos are not
+  reviewed first: use reports, Hide and Block on the Moderation page.
 - Back-end tests: `node --test backend/test/*.test.js` (no AWS account needed; the cover test also
   needs `ffmpeg`).

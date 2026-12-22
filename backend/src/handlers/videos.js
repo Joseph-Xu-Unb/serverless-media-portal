@@ -168,9 +168,9 @@ module.exports.toggleLike = async event => {
 module.exports.setVisibility = async event => {
 	try {
 		const { VideoHash, Visibility } = JSON.parse(event.body);
-		const result = await setVisibility(VideoHash, Visibility, getUserFromEvent(event));
+		await setVisibility(VideoHash, Visibility, getUserFromEvent(event));
 
-		return ResponseFactory.getSuccessResponse(result);
+		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in setVisibility", e);
 	}
@@ -218,8 +218,8 @@ module.exports.listModeration = async event => {
 
 module.exports.moderateVideo = async event => {
 	try {
-		const { VideoHash, Action, Seen } = JSON.parse(event.body);
-		await moderate.act(VideoHash, Action, Seen);
+		const { VideoHash, Action } = JSON.parse(event.body);
+		await moderate.act(VideoHash, Action);
 
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {

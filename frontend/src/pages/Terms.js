@@ -10,7 +10,7 @@ export default function Terms() {
 				<li>Ask before posting people who can be recognised, and always ask a parent before posting a child.</li>
 				<li>No illegal, hateful, violent or sexual content, and no harassment.</li>
 				<li>Videos may be removed and accounts blocked at the site owner&apos;s discretion.</li>
-				<li>A video you set to Public is shown to everyone only after the site owner approves it.</li>
+				<li>A video you set to Public can be seen by everyone as soon as it is ready.</li>
 			</ul>
 			<h5>Privacy</h5>
 			<ul>

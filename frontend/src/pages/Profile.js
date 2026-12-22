@@ -15,7 +15,6 @@ const status = video => {
 	if (video.Status === "processing") return "Preparing…";
 	if (video.Status === "failed") return "Failed";
 	if (video.Hidden) return "Hidden";
-	if (video.PendingApproval) return "Waiting";
 	if (video.Visibility === "private") return "🔒";
 	return "";
 };

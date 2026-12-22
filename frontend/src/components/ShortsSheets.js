@@ -99,7 +99,7 @@ export function CommentSheet({ videoHash, isAdmin, onCount, onClose }) {
 }
 
 const OPTIONS = [
-	{ value: "public", label: "🌍 Public", help: "Anyone can watch and forward it. Members' videos need approval first." },
+	{ value: "public", label: "🌍 Public", help: "Anyone can watch and forward it." },
 	{ value: "private", label: "🔒 Private", help: "Only you, admins and people you have been grouped with" }
 ];
 
@@ -113,7 +113,7 @@ export function VisibilitySheet({ video, onChanged, onClose }) {
 		});
 
 		if (res && res.success) {
-			onChanged(value, res.PendingApproval);
+			onChanged(value);
 			onClose();
 		} else {
 			setError("Couldn't save. Please try again.");

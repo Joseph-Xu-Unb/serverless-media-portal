@@ -159,7 +159,7 @@ export default function Post() {
 					{posted.Status === "failed" && <p>Sorry, this file couldn&apos;t be converted. Please try another.</p>}
 					{posted.Status === "ready" && (
 						<>
-							<p>Your video is ready.{posted.PendingApproval && " It will be public once the site owner approves it."}</p>
+							<p>Your video is ready.</p>
 							<p>Choose a cover:</p>
 							<div className="d-flex mb-3">
 								{(posted.CoverOptions || []).map(cover => (
@@ -198,7 +198,7 @@ export default function Post() {
 				<Form.Label htmlFor="visibility">Who can watch?</Form.Label>
 				<Form.Control as="select" id="visibility" value={visibility} onChange={e => setVisibility(e.target.value)} className="mb-3">
 					<option value="private">Private</option>
-					<option value="public">{me.IsAdmin ? "Public" : "Public (after approval)"}</option>
+					<option value="public">Public</option>
 				</Form.Control>
 
 				<Button variant="link" className="p-0 mb-2" onClick={() => setShowMore(!showMore)}>

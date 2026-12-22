@@ -175,7 +175,7 @@ export default function Shorts() {
 			{sheet && sheet.type === "visibility" && (
 				<VisibilitySheet
 					video={feed.videos.find(x => x.VideoHash === sheet.hash)}
-					onChanged={(Visibility, PendingApproval) => updateVideo(sheet.hash, { Visibility, PendingApproval })}
+					onChanged={Visibility => updateVideo(sheet.hash, { Visibility })}
 					onClose={() => setSheet(null)}
 				/>
 			)}
@@ -191,7 +191,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 	const [time, setTime] = useState(0);
 	const [duration, setDuration] = useState(video.Duration || 0);
 	const [burst, setBurst] = useState(0);
-	const canShare = video.Visibility === "public" && !video.PendingApproval;
+	const canShare = video.Visibility === "public";
 	const canInteract = isSignedIn;
 	const channel = video.OwnerName || "My Vlog";
 
@@ -290,13 +290,9 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
 
 		if (!canShare) {
-			if (video.PendingApproval) {
-				setNotice("You can forward this once it has been approved.");
-			} else {
-				setNotice(video.CanManage
-					? "This video is private. Make it public first."
-					: "This video is private and can't be forwarded.");
-			}
+			setNotice(video.CanManage
+				? "This video is private. Make it public first."
+				: "This video is private and can't be forwarded.");
 			return;
 		}
 
@@ -377,7 +373,6 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 			<Caption>
 				<strong>@{channel}</strong>
 				{!(video.Description || "").startsWith(video.Title) && <div>{video.Title}</div>}
-				{video.PendingApproval && <em>Waiting for approval before it is public</em>}
 				{video.Hidden && <em>Hidden by the site owner</em>}
 				<p>{video.Description}</p>
 				{notice && <em>{notice}</em>}

@@ -61,9 +61,6 @@ const toVideoView = (video, user, media, owners) => {
 
 	return {
 		...view,
-		// The owner sees what they chose, even while it waits for approval
-		Visibility: access.storedVisibility(video),
-		PendingApproval: access.isPendingApproval(video),
 		Hidden: access.isRemoved(video),
 		OwnerBlocked: Boolean(video.OwnerBlocked),
 		CoverOptions: access.isReady(video)

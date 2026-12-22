@@ -33,26 +33,15 @@ const feed = async () => body(await open.listPublicVideos(event())).videos.map(x
 const stored = hashOfVideo => fake.table("videos").get(hashOfVideo);
 const markReady = id => Object.assign(stored(id), { Status: "ready", Duration: 3 });
 
-test("a member's video waits for approval before it is public", async () => {
-	const { admin, ann, bob } = setup();
+test("a member's public video is visible as soon as it is ready", async () => {
+	const { ann } = setup();
 	const { VideoHash } = await post(ann, { Tags: ["Admin"] });
+	assert.deepStrictEqual(await feed(), [], "not while converting");
 	markReady(VideoHash);
 
 	assert.strictEqual(stored(VideoHash).OwnerId, "ann");
 	assert.deepStrictEqual(stored(VideoHash).Tags, []);
-	assert.deepStrictEqual(await feed(), []);
-	assert.strictEqual((await call(videos.getVideo, bob, null, { videoHash: VideoHash })).success, false);
-	const own = (await call(videos.getVideo, ann, null, { videoHash: VideoHash })).video;
-	assert.strictEqual(own.PendingApproval, true);
-	assert.strictEqual(own.Visibility, "public");
-
-	const approve = Seen => call(videos.moderateVideo, admin, { VideoHash, Action: "approve", Seen });
-	assert.strictEqual((await approve({ Title: "Old words" })).success, false, "not what the admin saw");
-	await approve({ Title: "Sunset", Description: "Sunset" });
 	assert.deepStrictEqual(await feed(), [VideoHash]);
-
-	await call(videos.editVideo, ann, { video: { VideoHash, Title: "Changed", VideoDate: "2026-03-03" } });
-	assert.deepStrictEqual(await feed(), [], "new words need approval again");
 });
 
 test("a private video is for its owner and the admin only", async () => {

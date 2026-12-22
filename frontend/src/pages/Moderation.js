@@ -5,7 +5,7 @@ import { authGet, authPost } from "../lib/auth-fetch";
 
 const base = process.env.PUBLIC_URL || "";
 
-// Admin screen: approve members' public videos, handle reports, block accounts
+// Admin screen: handle reports, hide videos, block accounts
 export default function Moderation() {
 	const [data, setData] = useState(null);
 	const [error, setError] = useState("");
@@ -53,20 +53,11 @@ export default function Moderation() {
 						<strong>{video.Title}</strong> by {video.OwnerName || "unknown"}
 						<div>{video.Description}</div>
 						<div className="my-1">
-							{video.PendingApproval && <Badge variant="warning" className="mr-1">Wants to be public</Badge>}
 							{video.Hidden && <Badge variant="secondary" className="mr-1">Hidden</Badge>}
 							{(video.Reports || []).map(report => (
 								<div key={report.UserId}>⚑ {report.DisplayName || "Someone"}: {report.Reason || "no reason given"}</div>
 							))}
 						</div>
-						{video.PendingApproval && (
-							<Button size="sm" variant="success" className="mr-1"
-								onClick={() => send("moderateVideo", {
-									VideoHash: video.VideoHash,
-									Action: "approve",
-									Seen: { Title: video.Title, Description: video.Description }
-								})}>Approve</Button>
-						)}
 						{video.OwnerBlocked ? (
 							<span className="mr-1">Owner is blocked</span>
 						) : (

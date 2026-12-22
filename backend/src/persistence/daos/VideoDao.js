@@ -31,7 +31,7 @@ module.exports = class VideoDao {
 	}
 
 	// Refuses to overwrite a copy saved since this one was read, so that a view or a like
-	// arriving at the same moment can't undo a hide, block or approval
+	// arriving at the same moment can't undo a hide or block
 	static async AddVideo(videoModel) {
 		const expected = videoModel.Version;
 		const version = (expected || 0) + 1;

@@ -36,7 +36,7 @@ module.exports = async (formData, user) => {
 	}
 
 	// An upload is used once. Otherwise a second file sent to the same place could later
-	// replace a video that had already been approved.
+	// replace a video that people are already watching.
 	if (!await LimitDao.Increment(`upload-used#${videoHash}`, 1, Math.floor(Date.now() / 1000) + (7 * DAY))) {
 		throw new Error("That upload has already been used. Please choose the video again.");
 	}
@@ -50,7 +50,6 @@ module.exports = async (formData, user) => {
 		Tags: admin && Array.isArray(formData.Tags) ? formData.Tags : [],
 		Visibility: VISIBILITIES.includes(formData.Visibility) ? formData.Visibility : "private",
 		OwnerId: user.UserId,
-		NeedsApproval: admin ? undefined : true,
 		Duration: 0,
 		VideoFileName: `${videoHash}.mp4`,
 		ThumbnailName: `${videoHash}-0.jpg`,
