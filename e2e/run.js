@@ -58,6 +58,8 @@ const pageErrors = [];
 		await page.screenshot({ path: `${SHOTS}/${String(results.length).padStart(2, "0")}.png` }).catch(() => {});
 	};
 
+	// The feed holds several videos, so clicks are aimed at one video's screen
+	const slide = (page, title) => page.locator("section").filter({ hasText: title });
 	const see = (page, text) => page.getByText(text).first().waitFor();
 	const go = (page, route) => page.goto(SITE + route);
 	const signUp = async (page, name) => {
@@ -127,7 +129,7 @@ const pageErrors = [];
 		await go(page, `/v/${shared}`);
 		await see(page, "River walk");
 		await playing(page);
-		await page.getByRole("button", { name: "Like" }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: "Like" }).click();
 		await see(page, "Log in or sign up (top left)");
 	});
 
@@ -154,8 +156,8 @@ const pageErrors = [];
 		await signUp(page, "Bob");
 		await go(page, `/v/${shared}`);
 		await playing(page);
-		await page.getByRole("button", { name: "Like" }).first().click();
-		await page.getByRole("button", { name: "Comments" }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: "Like" }).click();
+		await slide(page, "River walk").getByRole("button", { name: "Comments" }).click();
 		await page.getByPlaceholder("Add a comment…").fill("Lovely evening");
 		await page.getByRole("button", { name: "Post", exact: true }).click();
 		await see(page, "Lovely evening");
@@ -166,16 +168,16 @@ const pageErrors = [];
 	await step("another member can report but not manage", bob, async page => {
 		await go(page, `/v/${shared}`);
 		page.once("dialog", dialog => dialog.accept("Test report"));
-		await page.getByRole("button", { name: /Report/ }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: /Report/ }).click();
 		await see(page, "The site owner will take a look");
-		assert.strictEqual(await page.getByRole("button", { name: /public$/ }).count(), 0);
+		assert.strictEqual(await slide(page, "River walk").getByRole("button", { name: /public$/ }).count(), 0);
 		await go(page, `/v/${hidden}`);
 		await see(page, "private or no longer available");
 	});
 
 	await step("share copies the link", ann, async page => {
 		await go(page, `/v/${shared}`);
-		await page.getByRole("button", { name: /Share/ }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: /Share/ }).click();
 		await see(page, "Link copied");
 		assert.strictEqual(await page.evaluate(() => navigator.clipboard.readText()), `${SITE}/v/${shared}`);
 	});
@@ -183,20 +185,21 @@ const pageErrors = [];
 	await step("inside WeChat, share points to the menu", visitor, async () => {
 		const wechat = await person("WeChat", { userAgent: devices["iPhone 13"].userAgent + " MicroMessenger/8.0.40" });
 		await go(wechat, `/v/${shared}`);
-		await wechat.getByRole("button", { name: /Share/ }).first().click();
+		await slide(wechat, "River walk").getByRole("button", { name: /Share/ }).click();
 		await see(wechat, "at the top right to forward");
 	});
 
 	await step("the owner of a video can make it private and public again", ann, async page => {
 		await go(page, `/v/${shared}`);
-		await page.getByRole("button", { name: /public$/ }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: /public$/ }).click();
 		await page.getByRole("button", { name: /🔒 Private/ }).click();
-		await page.getByRole("button", { name: /private$/ }).first().waitFor();
+		await slide(page, "River walk").getByRole("button", { name: /private$/ }).waitFor();
+		assert.strictEqual(fake.table("videos").get(shared).Visibility, "private");
 		await go(visitor, `/v/${shared}`);
 		await see(visitor, "private or no longer available");
-		await page.getByRole("button", { name: /private$/ }).first().click();
+		await slide(page, "River walk").getByRole("button", { name: /private$/ }).click();
 		await page.getByRole("button", { name: /🌍 Public/ }).click();
-		await page.getByRole("button", { name: /public$/ }).first().waitFor();
+		await slide(page, "River walk").getByRole("button", { name: /public$/ }).waitFor();
 		await go(visitor, `/v/${shared}`);
 		await see(visitor, "River walk");
 	});
@@ -214,6 +217,7 @@ const pageErrors = [];
 	await step("the home page and watch page still work for a member", bob, async page => {
 		await go(page, "/");
 		await see(page, "River walk");
+		assert.strictEqual(await page.getByText("Just for me").count(), 0, "a private video is on another member's home page");
 		await go(page, `/watch/${shared}`);
 		await see(page, "River walk");
 		await page.locator("video").first().waitFor();
