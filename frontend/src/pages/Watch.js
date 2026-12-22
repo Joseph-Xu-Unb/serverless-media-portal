@@ -180,7 +180,7 @@ export default function Watch() {
 
 								<div className="d-flex justify-content-between align-items-end">
 									<VideoDescription>{video.Description}</VideoDescription>
-									<EditVideoButtons isUserAnAdmin={isUserAnAdmin} />
+									<EditVideoButtons canManage={video.CanManage} isUserAnAdmin={isUserAnAdmin} />
 								</div>
 							</VideoMetadataContainer>
 

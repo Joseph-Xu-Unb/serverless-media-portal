@@ -1,18 +1,34 @@
 const registerUser = require("../use-cases/users/register-user");
+const verifyEmail = require("../use-cases/users/verify-email");
+const loadOwners = require("../utility/owners");
+const { consume, HOUR } = require("../utility/rate-limit");
 const VideoDao = require("../persistence/daos/VideoDao");
 const UserDao = require("../persistence/daos/UserDao");
 const { getMedia } = require("../utility/media-links");
 const isValidUserHash = require("../utility/is-valid-user-hash");
-const { extractQueryStringParam, handleErrors } = require("../utility/request-helpers");
+const { extractQueryStringParam, getSourceIp, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
-const { getVisibility, isReady, canOpenByLink, toPublicVideo } = require("../utility/public-views");
+const { canOpenByLink, isListed } = require("../utility/access");
+const { toPublicVideo } = require("../utility/public-views");
 
 // Everything in this file can be called without logging in
 
 module.exports.register = async event => {
 	try {
 		const { formData } = JSON.parse(event.body);
-		await registerUser(formData);
+
+		if (!await consume("register", getSourceIp(event), 5, HOUR)) {
+			return ResponseFactory.getFailureResponse("Too many sign-ups from this network. Please try again later.");
+		}
+
+		const user = await registerUser(formData);
+
+		try {
+			await verifyEmail.send(user);
+		} catch (e) {
+			// They can ask for it again after signing in
+			console.log(e);
+		}
 
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
@@ -27,9 +43,10 @@ module.exports.listPublicVideos = async () => {
 	try {
 		const all = await VideoDao.ListAllVideos();
 		const media = await getMedia();
+		const owners = await loadOwners();
 		const videos = all
-			.filter(x => isReady(x) && getVisibility(x) === "public")
-			.map(x => toPublicVideo(x, media));
+			.filter(x => isListed(x))
+			.map(x => toPublicVideo(x, media, owners));
 
 		return ResponseFactory.getSuccessResponse({ videos });
 	} catch (e) {
@@ -46,7 +63,7 @@ module.exports.getSharedVideo = async event => {
 			return ResponseFactory.getFailureResponse("Video not available");
 		}
 
-		return ResponseFactory.getSuccessResponse({ video: toPublicVideo(video, await getMedia()) });
+		return ResponseFactory.getSuccessResponse({ video: toPublicVideo(video, await getMedia(), await loadOwners()) });
 	} catch (e) {
 		return handleErrors("Error in getSharedVideo", e);
 	}
@@ -56,15 +73,31 @@ module.exports.getSharedVideo = async event => {
 module.exports.loginWithEmail = async event => {
 	try {
 		const { EmailHash } = JSON.parse(event.body);
+
+		if (!await consume("email-login", getSourceIp(event), 10, HOUR / 6)) {
+			return ResponseFactory.getFailureResponse("Too many tries. Please wait ten minutes.");
+		}
+
 		const users = isValidUserHash(EmailHash) ? await UserDao.ListUsers() : [];
 		const user = users.find(x => x.EmailHash === EmailHash);
 
-		if (!user) {
+		if (!user || user.Blocked) {
 			return ResponseFactory.getFailureResponse("Wrong email or password");
 		}
 
 		return ResponseFactory.getSuccessResponse({ UserHash: user.UserHash });
 	} catch (e) {
 		return handleErrors("Error in loginWithEmail", e);
+	}
+};
+
+module.exports.verifyEmail = async event => {
+	try {
+		const { token } = JSON.parse(event.body);
+		await verifyEmail.confirm(token);
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in verifyEmail", e);
 	}
 };

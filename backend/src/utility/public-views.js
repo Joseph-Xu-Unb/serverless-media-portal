@@ -1,24 +1,7 @@
+const access = require("./access");
+
 // Users who register themselves get these tags
 const SELF_REGISTERED_TAGS = ["Member"];
-
-/**
- * public:    anyone can watch, and it is listed for visitors
- * shareable: anyone with the link can watch, but visitors don't see it listed
- * private:   only signed-in users whose tags match (and admins)
- */
-const VISIBILITIES = ["public", "shareable", "private"];
-
-const getVisibility = video => {
-	if (VISIBILITIES.includes(video.Visibility)) {
-		return video.Visibility;
-	}
-	return video.Tags && video.Tags.includes("Public") ? "public" : "private";
-};
-
-// Videos uploaded before conversion existed have no status
-const isReady = video => !video.Status || video.Status === "ready";
-
-const canOpenByLink = video => isReady(video) && getVisibility(video) !== "private";
 
 // A UserHash is the login credential, so it must never be sent to other viewers
 const toCommentViews = (comments, user) => (comments || []).map(({ UserHash, ...comment }) => ({
@@ -32,27 +15,20 @@ const toCounts = (video, user) => ({
 	CommentCount: (video.Comments || []).length
 });
 
-// Signed links, only ever attached to videos the viewer has already been allowed to see
-const toLinks = (video, media) => ({
-	VideoUrl: media.videoUrl(video.VideoFileName),
-	CoverUrl: media.imageUrl(video.ThumbnailName)
-});
-
-const toVideoView = (video, user, media) => {
-	const { Likes, SourceKey, OriginalFileName, ConvertRequestedOn, ...rest } = video;
+const ownerDetails = (ownerId, media, owners) => {
+	const owner = owners && owners.get(ownerId);
 
 	return {
-		...rest,
-		...toLinks(video, media),
-		...toCounts(video, user),
-		Visibility: getVisibility(video),
-		Comments: toCommentViews(video.Comments, user)
+		OwnerId: ownerId,
+		OwnerName: owner ? owner.DisplayName : undefined,
+		OwnerPhotoUrl: owner && owner.PhotoName ? media.imageUrl(owner.PhotoName) : undefined
 	};
 };
 
-// What someone who is not signed in receives: no comments, likers or tags
-const toPublicVideo = (video, media) => ({
-	...toLinks(video, media),
+const coverNames = video => [0, 1, 2].map(x => `${video.VideoFileName.replace(/\.mp4$/, "")}-${x}.jpg`);
+
+// What anyone who may watch receives. Links are only attached after that has been checked.
+const toPublicVideo = (video, media, owners, user) => ({
 	VideoHash: video.VideoHash,
 	Title: video.Title,
 	Description: video.Description,
@@ -60,12 +36,39 @@ const toPublicVideo = (video, media) => ({
 	Duration: video.Duration,
 	VideoFileName: video.VideoFileName,
 	ThumbnailName: video.ThumbnailName,
+	VideoUrl: access.isReady(video) ? media.videoUrl(video.VideoFileName) : undefined,
+	CoverUrl: access.isReady(video) ? media.imageUrl(video.ThumbnailName) : undefined,
 	ViewCount: video.ViewCount,
-	...toCounts(video),
-	Visibility: getVisibility(video)
+	Status: video.Status || "ready",
+	Visibility: access.getVisibility(video),
+	...toCounts(video, user),
+	...ownerDetails(video.OwnerId, media, owners)
 });
 
-module.exports = {
-	SELF_REGISTERED_TAGS, VISIBILITIES, getVisibility, isReady, canOpenByLink,
-	toCommentViews, toCounts, toVideoView, toPublicVideo
+// Signed-in viewers. Its owner and admins also see what is needed to manage it.
+const toVideoView = (video, user, media, owners) => {
+	const view = {
+		...toPublicVideo(video, media, owners, user),
+		Tags: video.Tags,
+		Comments: toCommentViews(video.Comments, user),
+		IsMine: access.isOwner(video, user),
+		CanManage: access.canManage(video, user)
+	};
+
+	if (!view.CanManage) {
+		return view;
+	}
+
+	return {
+		...view,
+		// The owner sees what they chose, even while it waits for approval
+		Visibility: access.storedVisibility(video),
+		PendingApproval: access.isPendingApproval(video),
+		Hidden: access.isRemoved(video),
+		CoverOptions: access.isReady(video)
+			? coverNames(video).map((name, index) => ({ index, url: media.imageUrl(name), selected: name === video.ThumbnailName }))
+			: []
+	};
 };
+
+module.exports = { SELF_REGISTERED_TAGS, coverNames, toCommentViews, toCounts, toVideoView, toPublicVideo };

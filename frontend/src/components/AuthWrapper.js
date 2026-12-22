@@ -38,8 +38,10 @@ export function AuthWrapper(props) {
 		}
 	};
 
-	// Short video links are open to visitors; the API only gives them public videos
-	const isShortVideoPage = window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}/v/`);
+	// Open to visitors: shared videos, the terms and email confirmation.
+	// The API still only gives visitors public videos.
+	const isOpenPage = ["/v/", "/terms", "/verify"].some(path =>
+		window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}${path}`));
 
 	return (
 		<div>
@@ -49,7 +51,7 @@ export function AuthWrapper(props) {
 					role="status"
 					style={style.centered}
 				/>
-			) : !isAuthorized && !isShortVideoPage ? (
+			) : !isAuthorized && !isOpenPage ? (
 				<Login
 					processLogin={processLogin}
 					hasFailedLoginAttempts={hasFailedLoginAttempts}

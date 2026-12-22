@@ -6,7 +6,7 @@ import { useToasts } from "react-toast-notifications";
 import { useNavigate } from "react-router-dom";
 import EditVideoModal from "./EditVideoModal";
 
-export default function EditVideoButtons({ isUserAnAdmin }) {
+export default function EditVideoButtons({ canManage, isUserAnAdmin }) {
 	const [displayEditButtons, setDisplayEditButtons] = useState(false);
 	const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 	const { video, setVideo } = useContext(VideoContext);
@@ -14,8 +14,8 @@ export default function EditVideoButtons({ isUserAnAdmin }) {
 	const navigate = useNavigate();
 
 	useEffect(() => {
-		setDisplayEditButtons(isUserAnAdmin);
-	}, [isUserAnAdmin]);
+		setDisplayEditButtons(canManage);
+	}, [canManage]);
 
 	const onDeleteClicked = async () => {
 		const res = await authGet(`http://localhost:3001/dev/deleteVideo?videoHash=${video.VideoHash}`);
@@ -77,6 +77,7 @@ export default function EditVideoButtons({ isUserAnAdmin }) {
 
 				<EditVideoModal
 					video={video}
+					isUserAnAdmin={isUserAnAdmin}
 					isOpen={isEditModalOpen}
 					setIsOpen={setIsEditModalOpen}
 					onEditFormSubmitted={onEditFormSubmitted}

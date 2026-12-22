@@ -5,7 +5,11 @@ const { SELF_REGISTERED_TAGS } = require("../../utility/public-views");
 const isValidUserHash = require("../../utility/is-valid-user-hash");
 
 module.exports = async formData => {
-	const { UserHash, DisplayName, Email, EmailHash } = formData || {};
+	const { UserHash, DisplayName, Email, EmailHash, AcceptedTerms } = formData || {};
+
+	if (AcceptedTerms !== true) {
+		throw new Error("Please accept the terms to sign up");
+	}
 
 	if (!isValidUserHash(UserHash) || !isValidUserHash(EmailHash)) {
 		throw new Error("Invalid registration");
@@ -40,8 +44,11 @@ module.exports = async formData => {
 		DisplayName: DisplayName.trim(),
 		Email: email,
 		EmailHash,
-		Tags: [...SELF_REGISTERED_TAGS]
+		Tags: [...SELF_REGISTERED_TAGS],
+		TermsAcceptedOn: new Date().toISOString()
 	});
 
 	await UserDao.RegisterUser(user);
+
+	return user;
 };

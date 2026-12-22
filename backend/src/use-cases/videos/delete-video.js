@@ -1,12 +1,6 @@
 const deleteVideo = require("../../application/videos/delete-video");
-const getVideo = require("../../application/videos/get-video");
+const getManageableVideo = require("../../application/videos/get-manageable-video");
 
-module.exports = async videoHash => {
-	const video = await getVideo(videoHash);
-
-	if (!video) {
-		throw new Error(`No video with hash ${videoHash} found`);
-	}
-
-	await deleteVideo(video);
+module.exports = async (videoHash, user) => {
+	await deleteVideo(await getManageableVideo(videoHash, user));
 };

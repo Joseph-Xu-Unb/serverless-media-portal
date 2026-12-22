@@ -3,13 +3,14 @@ import { Button, Col, Form, Modal, Spinner } from "react-bootstrap";
 import { authGet } from "../lib/auth-fetch";
 import { useToasts } from "react-toast-notifications";
 
-export default function EditVideoModal ({ isOpen, setIsOpen, video, onEditFormSubmitted }) {
+// Members can change the words and date; tags and view count are for admins
+export default function EditVideoModal ({ isOpen, setIsOpen, video, isUserAnAdmin, onEditFormSubmitted }) {
 	const [isLoadingTags, setIsLoadingTags] = useState(false);
 	const [allTags, setAllTags] = useState([]);
 	const { addToast } = useToasts();
 
 	useEffect(() => {
-		if(isOpen) {
+		if(isOpen && isUserAnAdmin) {
 			loadTags();
 		}
 	}, [isOpen]);
@@ -31,11 +32,13 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, onEditFormSu
 		const newVideo = { ...video };
 		newVideo.Title = formData.title;
 		newVideo.VideoDate = formData.videoDate;
-		newVideo.ViewCount = formData.viewCount;
 		newVideo.Description = formData.description;
-		newVideo.Tags = getSelectedTags(formData);
+		if(isUserAnAdmin) {
+			newVideo.ViewCount = formData.viewCount;
+			newVideo.Tags = getSelectedTags(formData);
+		}
 
-		if(newVideo.Tags.length === 0) {
+		if(isUserAnAdmin && newVideo.Tags.length === 0) {
 			addToast("Error: at least one tag must be selected", {
 				appearance: "warning",
 				autoDismiss: true,
@@ -85,12 +88,14 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, onEditFormSu
 						</Col>
 					</Form.Row>
 
+					{isUserAnAdmin && (
 					<Form.Row>
 						<Form.Label column xs={3}>View count:</Form.Label>
 						<Col>
 							<Form.Control name="viewCount" type="number" defaultValue={video.ViewCount} required />
 						</Col>
 					</Form.Row>
+					)}
 
 					<Form.Row>
 						<Form.Label column xs={3}>Description:</Form.Label>
@@ -99,6 +104,7 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, onEditFormSu
 						</Col>
 					</Form.Row>
 
+					{isUserAnAdmin && (
 					<Form.Row>
 						<Form.Label column xs={3}>Tags:</Form.Label>
 						<Col className="pt-2">
@@ -121,6 +127,7 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, onEditFormSu
 							)}
 						</Col>
 					</Form.Row>
+					)}
 
 					<hr />
 

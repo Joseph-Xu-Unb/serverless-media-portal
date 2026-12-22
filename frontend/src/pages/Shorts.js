@@ -149,7 +149,7 @@ export default function Shorts() {
 			{sheet && sheet.type === "visibility" && (
 				<VisibilitySheet
 					video={feed.videos.find(x => x.VideoHash === sheet.hash)}
-					onChanged={Visibility => updateVideo(sheet.hash, { Visibility })}
+					onChanged={(Visibility, PendingApproval) => updateVideo(sheet.hash, { Visibility, PendingApproval })}
 					onClose={() => setSheet(null)}
 				/>
 			)}
@@ -225,11 +225,20 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 		updateVideo(video.VideoHash, res && res.success ? { HasLiked: res.HasLiked, LikeCount: res.LikeCount } : before);
 	};
 
+	const report = async () => {
+		const reason = window.prompt("What is wrong with this video?");
+		if (reason === null) {
+			return;
+		}
+		const res = await authPost("http://localhost:3001/dev/reportVideo", { VideoHash: video.VideoHash, Reason: reason });
+		setNotice(res && res.success ? "Thanks. The site owner will take a look." : "Couldn't send your report.");
+	};
+
 	const share = async () => {
 		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
 
 		if (!canShare) {
-			setNotice(isAdmin
+			setNotice(video.CanManage
 				? "This video is private. Make it shareable or public first."
 				: "This video is private and can't be forwarded.");
 			return;
@@ -288,17 +297,20 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 					💬<span>{video.CommentCount || 0}</span>
 				</button>
 				<button type="button" onClick={share}>↗<span>Share</span></button>
-				{isAdmin && (
+				{video.CanManage && (
 					<button type="button" onClick={() => openSheet("visibility")}>
 						{video.Visibility === "public" ? "🌍" : video.Visibility === "shareable" ? "🔗" : "🔒"}
 						<span>{video.Visibility}</span>
 					</button>
 				)}
+				{canInteract && !video.IsMine && <button type="button" onClick={report}>⚑<span>Report</span></button>}
 				{canInteract && <a href={`${base}/watch/${video.VideoHash}`}>ⓘ<span>Details</span></a>}
 			</Actions>
 			<Caption>
 				<strong>@{channel}</strong>
 				<div>{video.Title}</div>
+				{video.PendingApproval && <em>Waiting for approval before it is public</em>}
+				{video.Hidden && <em>Hidden by the site owner</em>}
 				<p>{video.Description}</p>
 				{notice && <em>{notice}</em>}
 			</Caption>

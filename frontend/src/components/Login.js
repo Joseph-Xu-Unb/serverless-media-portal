@@ -12,6 +12,7 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 	const [showPassword, setShowPassword] = useState(false);
 	const [isOldAccount, setIsOldAccount] = useState(false);
 	const [dateOfBirth, setDateOfBirth] = useState("");
+	const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [error, setError] = useState("");
 
@@ -42,7 +43,8 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 				UserHash: hash,
 				DisplayName: name.trim(),
 				Email: email.trim(),
-				EmailHash: generateEmailHash(email, password)
+				EmailHash: generateEmailHash(email, password),
+				AcceptedTerms: hasAcceptedTerms
 			}
 		});
 
@@ -160,6 +162,15 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 							onChange={e => setDateOfBirth(e.target.value)}
 							required
 						/>
+					)}
+
+					{isSigningUp && (
+						<OldAccount>
+							<input type="checkbox" checked={hasAcceptedTerms} onChange={e => setHasAcceptedTerms(e.target.checked)} required />
+							<span>
+								I accept the <a href={`${process.env.PUBLIC_URL || ""}/terms`} target="_blank" rel="noopener noreferrer">terms and privacy note</a>
+							</span>
+						</OldAccount>
 					)}
 
 					{message && <ErrorText role="alert">{message}</ErrorText>}

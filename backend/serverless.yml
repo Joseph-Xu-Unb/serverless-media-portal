@@ -38,6 +38,9 @@ provider:
     userTableName: !Join [ "", [ "smp_Users-", '${self:custom.options.stage}']]
     tagTableName: !Join [ "", [ "smp_Tags-", '${self:custom.options.stage}']]
     frontendUrl: ${self:custom.options.frontendUrl}
+    limitTableName: !Join [ "", [ "smp_Limits-", '${self:custom.options.stage}']]
+    senderEmail: ${self:custom.options.senderEmail}
+    ownerUsername: ${self:custom.options.ownerUsername}
     # Used to sign the expiring links to videos and covers
     cloudfrontKeyPairId: !Ref CloudfrontPublicKey
     cloudfrontPrivateKeyParameter: ${self:custom.options.cloudfrontPrivateKeyParameter}
@@ -59,6 +62,11 @@ provider:
         - !GetAtt VideoTable.Arn
         - !GetAtt UserTable.Arn
         - !GetAtt TagTable.Arn
+        - !GetAtt LimitTable.Arn
+    - Effect: "Allow"
+      Action:
+       - ses:SendEmail
+      Resource: "*"
     - Effect: "Allow"
       Action:
        - s3:GetObject
@@ -91,6 +99,22 @@ provider:
 
 resources:
   Resources:
+    LimitTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:provider.environment.limitTableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          -
+            AttributeName: Id
+            AttributeType: S
+        KeySchema:
+          -
+            AttributeName: Id
+            KeyType: HASH
+        TimeToLiveSpecification:
+          AttributeName: ExpiresAt
+          Enabled: true
     ImageBucket:
       Type: AWS::S3::Bucket
       Properties:
@@ -343,6 +367,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   getVideo:
     handler: src/handlers/videos.getVideo
@@ -354,6 +380,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listRandomVideos:
     handler: src/handlers/videos.listRandomVideos
@@ -365,6 +393,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addViewToVideo:
     handler: src/handlers/videos.addViewToVideo
@@ -376,6 +406,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   editVideo:
     handler: src/handlers/videos.editVideo
@@ -386,7 +418,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteVideo:
     handler: src/handlers/videos.deleteVideo
@@ -397,7 +431,9 @@ functions:
           method: get
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   createUpload:
     handler: src/handlers/videos.createUpload
@@ -408,7 +444,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addVideo:
     handler: src/handlers/videos.addVideo
@@ -419,7 +457,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   getCommentsForVideo:
     handler: src/handlers/videos.getCommentsForVideo
@@ -431,6 +471,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addCommentToVideo:
     handler: src/handlers/videos.addCommentToVideo
@@ -442,6 +484,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteCommentFromVideo:
     handler: src/handlers/videos.deleteCommentFromVideo
@@ -453,6 +497,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listUsers:
     handler: src/handlers/users.listUsers
@@ -464,6 +510,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addUser:
     handler: src/handlers/users.addUser
@@ -475,6 +523,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   editUser:
     handler: src/handlers/users.editUser
@@ -486,6 +536,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteUser:
     handler: src/handlers/users.deleteUser
@@ -497,6 +549,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listAllTags:
     handler: src/handlers/tags.listAllTags
@@ -508,6 +562,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   isUserAnAdmin:
     handler: src/handlers/tags.isUserAnAdmin
@@ -518,7 +574,9 @@ functions:
           method: get
           cors: true
           authorizer:
-            name: authorizeUser # Does this need to be user? I think users call this at some point
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addTag:
     handler: src/handlers/tags.addTag
@@ -530,6 +588,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteTag:
     handler: src/handlers/tags.deleteTag
@@ -541,7 +601,88 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  reportVideo:
+    handler: src/handlers/videos.reportVideo
+    events:
+      - http:
+          path: /reportVideo
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  listModeration:
+    handler: src/handlers/videos.listModeration
+    events:
+      - http:
+          path: /listModeration
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  moderateVideo:
+    handler: src/handlers/videos.moderateVideo
+    events:
+      - http:
+          path: /moderateVideo
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  setUserStatus:
+    handler: src/handlers/users.setUserStatus
+    events:
+      - http:
+          path: /setUserStatus
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  sendVerificationEmail:
+    handler: src/handlers/users.sendVerificationEmail
+    events:
+      - http:
+          path: /sendVerificationEmail
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getMe:
+    handler: src/handlers/users.getMe
+    events:
+      - http:
+          path: /getMe
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  verifyEmail:
+    handler: src/handlers/public.verifyEmail
+    events:
+      - http:
+          path: /verifyEmail
+          method: post
+          cors: true
   getSharedVideo:
     handler: src/handlers/public.getSharedVideo
     events:
@@ -558,6 +699,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   setVisibility:
     handler: src/handlers/videos.setVisibility
@@ -567,7 +710,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   upgradeLogin:
     handler: src/handlers/users.upgradeLogin
@@ -578,6 +723,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   loginWithEmail:
     handler: src/handlers/public.loginWithEmail
@@ -612,6 +759,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   onVideoConverted:
     handler: src/handlers/misc.onVideoConverted

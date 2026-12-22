@@ -1,18 +1,17 @@
-const getVideo = require("../../application/videos/get-video");
 const addVideo = require("../../application/videos/add-video");
+const getManageableVideo = require("../../application/videos/get-manageable-video");
 const VideoModel = require("../../persistence/entity-models/VideoModel");
-const { VISIBILITIES } = require("../../utility/public-views");
+const { VISIBILITIES, isPendingApproval } = require("../../utility/access");
 
-module.exports = async (videoHash, visibility) => {
+module.exports = async (videoHash, visibility, user) => {
 	if (!VISIBILITIES.includes(visibility)) {
 		throw new Error("Unknown visibility");
 	}
 
-	const video = await getVideo(videoHash);
+	const video = await getManageableVideo(videoHash, user);
 
-	if (!video) {
-		throw new Error(`No video found with hash ${videoHash}`);
-	}
+	const updated = new VideoModel({ ...video, Visibility: visibility });
+	await addVideo(updated);
 
-	await addVideo(new VideoModel({ ...video, Visibility: visibility }));
+	return { PendingApproval: isPendingApproval(updated) };
 };

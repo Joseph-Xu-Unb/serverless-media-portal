@@ -42,6 +42,12 @@ export default function Layout(props) {
 			);
 
 			_restrictedLinks.push(
+				<Link key="moderation" to="/moderation" className="list-group-item list-group-item-action bg-dark">
+					Moderation
+				</Link>
+			);
+
+			_restrictedLinks.push(
 				<Link key="settings" to="/settings" className="list-group-item list-group-item-action bg-dark">
 					Settings
 				</Link>

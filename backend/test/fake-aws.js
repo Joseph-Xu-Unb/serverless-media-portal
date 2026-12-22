@@ -21,10 +21,12 @@ Object.assign(process.env, {
 	frontendUrl: "https://app.example.net",
 	uploadBucketName: "upload-bucket",
 	mediaConvertRoleArn: "arn:aws:iam::1:role/convert",
-	mediaConvertTag: "test-stage"
+	mediaConvertTag: "test-stage",
+	limitTableName: "limits",
+	senderEmail: "site@example.net"
 });
 
-const KEYS = { users: "UserHash", videos: "VideoHash", tags: "TagName" };
+const KEYS = { users: "UserHash", videos: "VideoHash", tags: "TagName", limits: "Id" };
 const state = { tables: {}, objects: {}, calls: [] };
 const copy = x => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 const table = name => (state.tables[name] = state.tables[name] || new Map());
@@ -50,6 +52,19 @@ class DynamoDB {
 	deleteItem({ TableName, Key }) {
 		return done(() => {
 			table(TableName).delete(Key[KEYS[TableName]]);
+			return {};
+		});
+	}
+
+	// Only the counter update LimitDao makes
+	updateItem({ TableName, Key, ExpressionAttributeValues: values }) {
+		return done(() => {
+			const id = Key[KEYS[TableName]];
+			const item = table(TableName).get(id) || { Id: id };
+			if (item.Hits >= values[":limit"]) {
+				throw fail("ConditionalCheckFailedException");
+			}
+			table(TableName).set(id, { ...item, Hits: (item.Hits || 0) + 1, ExpiresAt: values[":expires"] });
 			return {};
 		});
 	}
@@ -114,7 +129,16 @@ class SSM {
 	}
 }
 
-const sdk = { DynamoDB, S3, SSM, MediaConvert };
+class SES {
+	sendEmail(params) {
+		return done(() => {
+			state.calls.push(["sendEmail", params]);
+			return {};
+		});
+	}
+}
+
+const sdk = { DynamoDB, S3, SSM, MediaConvert, SES };
 const load = Module._load;
 Module._load = function (request, ...rest) {
 	return request === "aws-sdk" ? sdk : load.call(this, request, ...rest);

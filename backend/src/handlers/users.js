@@ -5,6 +5,10 @@ const addUser = require("../use-cases/users/add-user");
 const editUser = require("../use-cases/users/edit-user");
 const deleteUser = require("../use-cases/users/delete-user");
 const upgradeLogin = require("../use-cases/users/upgrade-login");
+const setUserStatus = require("../use-cases/users/set-user-status");
+const verifyEmail = require("../use-cases/users/verify-email");
+const getMe = require("../use-cases/users/get-me");
+const { getMedia } = require("../utility/media-links");
 const { getUserFromEvent } = require("../utility/request-helpers");
 
 module.exports.listUsers = async () => {
@@ -57,5 +61,36 @@ module.exports.upgradeLogin = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in upgradeLogin", e);
+	}
+};
+
+module.exports.setUserStatus = async event => {
+	try {
+		const { UserId, Blocked, EmailVerified } = JSON.parse(event.body);
+		await setUserStatus(UserId, { Blocked, EmailVerified });
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in setUserStatus", e);
+	}
+};
+
+module.exports.sendVerificationEmail = async event => {
+	try {
+		await verifyEmail.send(getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in sendVerificationEmail", e);
+	}
+};
+
+module.exports.getMe = async event => {
+	try {
+		const me = await getMe(getUserFromEvent(event), await getMedia());
+
+		return ResponseFactory.getSuccessResponse({ me });
+	} catch (e) {
+		return handleErrors("Error in getMe", e);
 	}
 };

@@ -11,7 +11,7 @@ const misc = require("../src/handlers/misc");
 
 const which = name => String(spawnSync("which", [name]).stdout).trim();
 const ffmpeg = which("ffmpeg");
-const admin = { UserHash: hash("a"), DisplayName: "Owner", Tags: ["Admin"] };
+const admin = { UserHash: hash("a"), UserId: "admin1", DisplayName: "Owner", Tags: ["Admin"] };
 
 const startUpload = async (fileName = "IMG_0001.MOV") => {
 	const res = body(await videos.createUpload(event({ user: admin, data: { formData: { fileName } } })));
@@ -45,7 +45,7 @@ test("uploads never share a name and only video types are accepted", async () =>
 	const second = await startUpload();
 
 	assert.notStrictEqual(first.uploadKey, second.uploadKey);
-	assert.match(first.uploadKey, /^uploads\/[A-Za-z0-9]{11}\.mov$/);
+	assert.match(first.uploadKey, /^uploads\/admin1\/[A-Za-z0-9]{11}\.mov$/);
 	const refused = await videos.createUpload(event({ user: admin, data: { formData: { fileName: "x.exe" } } }));
 	assert.strictEqual(body(refused).success, false);
 });
@@ -90,7 +90,7 @@ test("a failed conversion is marked and stays hidden", async () => {
 
 test("saving is refused if the file never arrived", async () => {
 	fake.reset();
-	assert.strictEqual(body(await save("uploads/abcdefghijk.mp4")).success, false);
+	assert.strictEqual(body(await save("uploads/admin1/abcdefghijk.mp4")).success, false);
 	assert.strictEqual(body(await save("../secrets")).success, false);
 	assert.strictEqual(jobs().length, 0);
 });

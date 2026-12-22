@@ -4,7 +4,7 @@ const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideo = require("../application/videos/get-video");
 const { extractQueryStringParam } = require("../utility/request-helpers");
-const { canOpenByLink } = require("../utility/public-views");
+const { canOpenByLink } = require("../utility/access");
 const { getMedia } = require("../utility/media-links");
 
 const FRONTEND_URL = process.env.frontendUrl;
