@@ -48,3 +48,35 @@ jobs:
           DISABLE_ESLINT_PLUGIN: "true"
           NODE_OPTIONS: --openssl-legacy-provider
         run: npm run build
+
+  run-through:
+    name: Click through the built site (AWS faked)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - working-directory: frontend
+        env:
+          CI: "false"
+          DISABLE_ESLINT_PLUGIN: "true"
+          NODE_OPTIONS: --openssl-legacy-provider
+          REACT_APP_apiGatewayUrl: http://localhost:3000/dev/
+        run: npm run build
+      - working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - working-directory: e2e
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: node e2e/run.js
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshots
+          path: e2e/shots/*.png
