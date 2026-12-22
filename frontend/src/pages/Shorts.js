@@ -1,15 +1,21 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
 import SpinnerCentered from "../components/SpinnerCentered";
 import { authGet, authPost } from "../lib/auth-fetch";
 import isUserAdmin from "../lib/is-user-admin";
 import { CommentSheet, VisibilitySheet } from "../components/ShortsSheets";
 import { getSavedHashFromLocalStorage } from "../lib/local-storage";
 import loadProfile from "../lib/load-profile";
+import useVideoGestures from "../lib/use-video-gestures";
 
 const base = process.env.PUBLIC_URL || "";
 const isWeChat = () => /micromessenger/i.test(navigator.userAgent);
+// Not every phone reports this; those that don't are treated as fast
+const isSlowConnection = () => {
+	const connection = navigator.connection;
+	return Boolean(connection && (connection.saveData || /2g|3g/.test(connection.effectiveType || "")));
+};
 
 // Signed-in users swipe through everything they may see; visitors only public videos.
 // Opened from a profile, the feed is that person's videos.
@@ -148,6 +154,7 @@ export default function Shorts() {
 							video={video}
 							isActive={index === activeIndex}
 							isNear={Math.abs(index - activeIndex) <= 1}
+							isNext={index === activeIndex + 1}
 							isMuted={isMuted}
 							isSignedIn={feed.isSignedIn}
 							isAdmin={isAdmin}
@@ -176,11 +183,14 @@ export default function Shorts() {
 	);
 }
 
-function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVideo, openSheet }) {
+function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, updateVideo, openSheet }) {
 	const player = useRef(null);
 	const [isPaused, setIsPaused] = useState(false);
 	const [notice, setNotice] = useState("");
 	const hasCountedView = useRef(false);
+	const [time, setTime] = useState(0);
+	const [duration, setDuration] = useState(video.Duration || 0);
+	const [burst, setBurst] = useState(0);
 	const canShare = video.Visibility !== "private";
 	const canInteract = isSignedIn;
 	const channel = video.OwnerName || "My Vlog";
@@ -199,6 +209,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 			}
 		} else {
 			el.pause();
+			el.playbackRate = 1;
 			setNotice("");
 		}
 	}, [isActive, isNear]);
@@ -251,6 +262,27 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 		setNotice(res && res.success ? "Thanks. The site owner will take a look." : "Couldn't send your report.");
 	};
 
+	// Double-tap only ever likes; the heart button is how to take it back
+	const doubleTapLike = () => {
+		setBurst(x => x + 1);
+		if (!video.HasLiked) {
+			like();
+		}
+	};
+
+	const gestures = useVideoGestures({ player, togglePlay, onDoubleTap: doubleTapLike });
+
+	const seek = e => {
+		const value = Number(e.target.value);
+		setTime(value);
+		if (player.current) {
+			player.current.currentTime = value;
+		}
+	};
+
+	// The first video plays; the next one is fetched ahead, only its start on a slow connection
+	const preload = isActive || (isNext && !isSlowConnection()) ? "auto" : "metadata";
+
 	const share = async () => {
 		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
 
@@ -290,19 +322,28 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 					ref={player}
 					src={video.VideoUrl}
 					poster={video.CoverUrl}
-					preload="auto"
+					preload={preload}
 					loop
 					muted
 					playsInline
 					webkit-playsinline="true"
 					x5-playsinline="true"
 					x5-video-player-type="h5-page"
-					onClick={togglePlay}
+					{...gestures.handlers}
+					onLoadedMetadata={e => setDuration(e.target.duration)}
+					onTimeUpdate={e => setTime(e.target.currentTime)}
+					onError={() => setNotice("This video didn't load. Reload the page to try again.")}
 					onPlay={onPlay}
 					onPause={() => setIsPaused(isActive)}
 				/>
 			) : (
 				<img src={video.CoverUrl} alt="" loading="lazy" />
+			)}
+			{gestures.isFast && <Speed>2× speed</Speed>}
+			{burst > 0 && <Burst key={burst} aria-hidden="true">♥</Burst>}
+			{isActive && duration > 0 && (
+				<Progress type="range" min="0" max={duration} step="0.1" value={Math.min(time, duration)}
+					onChange={seek} aria-label="Position in video" />
 			)}
 			{isActive && isPaused && <PlayButton type="button" onClick={togglePlay} aria-label="Play">▶</PlayButton>}
 			<Actions>
@@ -367,11 +408,60 @@ const Slide = styled.section`
 	scroll-snap-align: start;
 	scroll-snap-stop: always;
 
-	video, img {
+	> video, > img {
 		width: 100%;
 		height: 100%;
 		object-fit: contain;
 	}
+
+	/* Holding a finger down plays faster instead of opening the phone's menu */
+	> video {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+`;
+
+const Speed = styled.div`
+	position: absolute;
+	top: 56px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.6);
+	pointer-events: none;
+`;
+
+const pop = keyframes`
+	0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+	20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+	80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+	100% { opacity: 0; transform: translate(-50%, -70%) scale(1); }
+`;
+
+const Burst = styled.div`
+	position: absolute;
+	top: 45%;
+	left: 50%;
+	font-size: 7rem;
+	color: #fe2c55;
+	pointer-events: none;
+	opacity: 0;
+	animation: ${pop} 0.8s ease-out;
+`;
+
+const Progress = styled.input`
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 2px;
+	width: calc(100% - 16px);
+	height: 20px;
+	z-index: 1;
+	accent-color: #fff;
+	/* Dragging it must not scroll the feed */
+	touch-action: none;
 `;
 
 const TopBar = styled.div`
@@ -400,6 +490,7 @@ const Actions = styled.div`
 	position: absolute;
 	right: 12px;
 	bottom: 110px;
+	max-height: calc(100% - 160px);
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
