@@ -1,36 +1,38 @@
 const authorizeAdmin = require("../use-cases/authorization/authorize-admin");
 const authorizeUser = require("../use-cases/authorization/authorize-user");
-const { getAuthToken } = require("../utility/request-helpers");
+const { getAuthToken, getSourceIp } = require("../utility/request-helpers");
+const { consume, used } = require("../utility/rate-limit");
 
-module.exports.authorizeUser = async (event, context, callback) => {
+// Guessing logins is cut off: this many unknown ones from one address in ten minutes
+const MAX_FAILURES = 30;
+const WINDOW_SECONDS = 10 * 60;
+
+const authorizer = (name, authorize) => async (event, context, callback) => {
 	try {
-		const res = await authorizeUser(getAuthToken(event));
+		const ip = getSourceIp(event);
+
+		if (await used("auth-failure", ip, WINDOW_SECONDS) >= MAX_FAILURES) {
+			throw new Error("Too many failed logins");
+		}
+
+		const res = await authorize(getAuthToken(event));
 
 		if (res.authorized) {
 			return getAllowPolicy(event.methodArn, res.userObj);
-		} else {
-			throw new Error("User not authorized");
 		}
+		if (res.isUnknownLogin) {
+			await consume("auth-failure", ip, MAX_FAILURES, WINDOW_SECONDS);
+		}
+		throw new Error("User not authorized");
 	} catch (e) {
-		logError(e, event, "authorizeUser");
+		// The request itself is not logged: its headers hold the login
+		console.log(`Unauthorized user in ${name}: ${e.message}`);
 		callback("Unauthorized", null);
 	}
 };
 
-module.exports.authorizeAdmin = async (event, context, callback) => {
-	try {
-		const res = await authorizeAdmin(getAuthToken(event));
-
-		if (res.authorized) {
-			return getAllowPolicy(event.methodArn, res.userObj);
-		} else {
-			throw new Error("User not authorized");
-		}
-	} catch (e) {
-		logError(e, event, "authorizeAdmin");
-		callback("Unauthorized", null);
-	}
-};
+module.exports.authorizeUser = authorizer("authorizeUser", authorizeUser);
+module.exports.authorizeAdmin = authorizer("authorizeAdmin", authorizeAdmin);
 
 const getAllowPolicy = (methodArn, userObj) => {
 	return {
@@ -47,10 +49,4 @@ const getAllowPolicy = (methodArn, userObj) => {
 			"user": JSON.stringify(userObj)
 		}
 	};
-};
-
-const logError = (error, event, handler) => {
-	console.log(`Unauthorized user in ${handler}`);
-	console.log(error);
-	console.log(event);
 };

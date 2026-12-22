@@ -22,6 +22,20 @@ export async function logUserIn(userHashFromLoginForm = undefined) {
 	}
 }
 
+// Signs in with an old birthday login, then moves the account to the new one
+export async function logInAndUpgrade(newHash, oldHashes) {
+	for (const oldHash of oldHashes) {
+		if (await logUserIn(oldHash)) {
+			const res = await authPost("http://localhost:3001/dev/upgradeLogin", { UserHash: newHash });
+			if (res && res.success) {
+				saveHashToLocalStorage(newHash);
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
 export async function authGet(url) {
 	const urlToUse = modifyUrlBasedOnSettings(url);
 	const hash = getHash();

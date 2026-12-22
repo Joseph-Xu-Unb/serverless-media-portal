@@ -31,9 +31,19 @@ provider:
     # Define environment variables so we can access the information in our Lambdas (e.g. process.env.imageBucketName)
     imageBucketName: !Ref ImageBucket 
     videoBucketName: !Ref VideoBucket
+    uploadBucketName: !Ref UploadBucket
+    mediaConvertRoleArn: !GetAtt MediaConvertRole.Arn
+    mediaConvertTag: ${self:service}-${self:provider.stage}
     videoTableName: !Join [ "", [ "smp_Videos-", '${self:custom.options.stage}']]
     userTableName: !Join [ "", [ "smp_Users-", '${self:custom.options.stage}']]
     tagTableName: !Join [ "", [ "smp_Tags-", '${self:custom.options.stage}']]
+    frontendUrl: ${self:custom.options.frontendUrl}
+    limitTableName: !Join [ "", [ "smp_Limits-", '${self:custom.options.stage}']]
+    senderEmail: ${self:custom.options.senderEmail}
+    ownerUsername: ${self:custom.options.ownerUsername}
+    # Used to sign the expiring links to videos and covers
+    cloudfrontKeyPairId: !Ref CloudfrontPublicKey
+    cloudfrontPrivateKeyParameter: ${self:custom.options.cloudfrontPrivateKeyParameter}
     # These aren't used on the backend but are printed to console after deployment
     apiGatewayUrl: !Join [ "", [ "https://", !Ref ApiGatewayRestApi, ".execute-api.", '${self:custom.options.region}', ".amazonaws.com/", '${self:custom.options.stage}', "/" ]]
     imageCloudfrontDomain: !GetAtt ImageCloudfrontDistribution.DomainName
@@ -52,28 +62,71 @@ provider:
         - !GetAtt VideoTable.Arn
         - !GetAtt UserTable.Arn
         - !GetAtt TagTable.Arn
+        - !GetAtt LimitTable.Arn
+    - Effect: "Allow"
+      Action:
+       - ses:SendEmail
+      Resource: "*"
     - Effect: "Allow"
       Action:
        - s3:GetObject
        - s3:PutObject
-       - s3:PutObjectAcl
+       - s3:DeleteObject
       Resource: 
         - Fn::Join: [ "", [ !GetAtt ImageBucket.Arn, "/*" ]]
         - Fn::Join: [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+    - Effect: "Allow"
+      Action:
+       - s3:GetObject
+       - s3:PutObject
+       - s3:DeleteObject
+      Resource:
+        - Fn::Join: [ "", [ !GetAtt UploadBucket.Arn, "/*" ]]
+    - Effect: "Allow"
+      Action:
+       - mediaconvert:CreateJob
+      Resource: "*"
+    - Effect: "Allow"
+      Action:
+       - iam:PassRole
+      Resource:
+        - !GetAtt MediaConvertRole.Arn
+    - Effect: "Allow"
+      Action:
+       - ssm:GetParameter
+      Resource:
+        - !Join [ "", [ "arn:aws:ssm:${self:provider.region}:", !Ref "AWS::AccountId", ":parameter", '${self:custom.options.cloudfrontPrivateKeyParameter}']]
 
 resources:
   Resources:
+    LimitTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:provider.environment.limitTableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          -
+            AttributeName: Id
+            AttributeType: S
+        KeySchema:
+          -
+            AttributeName: Id
+            KeyType: HASH
+        TimeToLiveSpecification:
+          AttributeName: ExpiresAt
+          Enabled: true
     ImageBucket:
       Type: AWS::S3::Bucket
       Properties:
         OwnershipControls:
           Rules:
-            - ObjectOwnership: ObjectWriter
+            - ObjectOwnership: BucketOwnerEnforced
+        # Private: this also cuts off files that were uploaded as public-read
         PublicAccessBlockConfiguration:
-          BlockPublicAcls: false
-          BlockPublicPolicy: false
-          IgnorePublicAcls: false
-          RestrictPublicBuckets: false
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -90,12 +143,13 @@ resources:
       Properties:
         OwnershipControls:
           Rules:
-            - ObjectOwnership: ObjectWriter
+            - ObjectOwnership: BucketOwnerEnforced
+        # Private: this also cuts off files that were uploaded as public-read
         PublicAccessBlockConfiguration:
-          BlockPublicAcls: false
-          BlockPublicPolicy: false
-          IgnorePublicAcls: false
-          RestrictPublicBuckets: false
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -107,6 +161,51 @@ resources:
                 - "*"
               AllowedHeaders:
                 - "*"
+    # Raw files from phones. Only converted copies are ever shown, and these are cleared after a week.
+    UploadBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        LifecycleConfiguration:
+          Rules:
+            - Status: Enabled
+              ExpirationInDays: 7
+        CorsConfiguration:
+          CorsRules:
+            - AllowedMethods:
+                - POST
+              AllowedOrigins:
+                - "*"
+              AllowedHeaders:
+                - "*"
+    MediaConvertRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: mediaconvert.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: read-uploads-write-videos
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource:
+                    - !Join [ "", [ !GetAtt UploadBucket.Arn, "/*" ]]
+                    - !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+                - Effect: Allow
+                  Action: s3:PutObject
+                  Resource:
+                    - !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
     VideoTable:
       Type: AWS::DynamoDB::Table
       Properties:
@@ -146,6 +245,28 @@ resources:
           -
             AttributeName: TagName
             KeyType: HASH
+    CloudfrontOriginAccessControl:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: ${self:service}-${self:provider.stage}-s3
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    CloudfrontPublicKey:
+      Type: AWS::CloudFront::PublicKey
+      Properties:
+        PublicKeyConfig:
+          Name: ${self:service}-${self:provider.stage}-key
+          CallerReference: ${self:service}-${self:provider.stage}-key-1
+          EncodedKey: ${self:custom.options.cloudfrontPublicKey}
+    CloudfrontKeyGroup:
+      Type: AWS::CloudFront::KeyGroup
+      Properties:
+        KeyGroupConfig:
+          Name: ${self:service}-${self:provider.stage}-keys
+          Items:
+            - !Ref CloudfrontPublicKey
     ImageCloudfrontDistribution:
       Type: "AWS::CloudFront::Distribution"
       Properties:
@@ -154,25 +275,40 @@ resources:
             CloudFrontDefaultCertificate: true
           Enabled: true
           HttpVersion: http2
-          DefaultRootObject: index.html
           Origins:
             - DomainName: !GetAtt ImageBucket.RegionalDomainName
               Id: smp-s3-image-origin
-              CustomOriginConfig:
-                HTTPPort: 80
-                HTTPSPort: 443
-                OriginProtocolPolicy: https-only
+              OriginAccessControlId: !GetAtt CloudfrontOriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ""
           DefaultCacheBehavior:
-            ViewerProtocolPolicy: allow-all
+            ViewerProtocolPolicy: redirect-to-https
             TargetOriginId: smp-s3-image-origin
+            TrustedKeyGroups:
+              - !Ref CloudfrontKeyGroup
             AllowedMethods:
               - GET
               - HEAD
             Compress: true
-            DefaultTTL: 30
+            DefaultTTL: 86400
             MinTTL: 10
             ForwardedValues:
-              QueryString: true
+              QueryString: false
+    ImageBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref ImageBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Join [ "", [ !GetAtt ImageBucket.Arn, "/*" ]]
+              Condition:
+                StringEquals:
+                  "AWS:SourceArn": !Join [ "", [ "arn:aws:cloudfront::", !Ref "AWS::AccountId", ":distribution/", !Ref ImageCloudfrontDistribution ]]
     VideoCloudfrontDistribution:
       Type: "AWS::CloudFront::Distribution"
       Properties:
@@ -181,26 +317,40 @@ resources:
             CloudFrontDefaultCertificate: true
           Enabled: true
           HttpVersion: http2
-          DefaultRootObject: index.html
           Origins:
             - DomainName: !GetAtt VideoBucket.RegionalDomainName
               Id: smp-s3-video-origin
-              CustomOriginConfig:
-                HTTPPort: 80
-                HTTPSPort: 443
-                OriginProtocolPolicy: https-only
+              OriginAccessControlId: !GetAtt CloudfrontOriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ""
           DefaultCacheBehavior:
-            ViewerProtocolPolicy: allow-all
+            ViewerProtocolPolicy: redirect-to-https
             TargetOriginId: smp-s3-video-origin
+            TrustedKeyGroups:
+              - !Ref CloudfrontKeyGroup
             AllowedMethods:
               - GET
               - HEAD
             Compress: true
-            DefaultTTL: 30
+            DefaultTTL: 86400
             MinTTL: 10
             ForwardedValues:
-              QueryString: true
-
+              QueryString: false
+    VideoBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref VideoBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+              Condition:
+                StringEquals:
+                  "AWS:SourceArn": !Join [ "", [ "arn:aws:cloudfront::", !Ref "AWS::AccountId", ":distribution/", !Ref VideoCloudfrontDistribution ]]
 
 functions:
   authorizeUser:
@@ -217,6 +367,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   getVideo:
     handler: src/handlers/videos.getVideo
@@ -228,6 +380,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listRandomVideos:
     handler: src/handlers/videos.listRandomVideos
@@ -239,6 +393,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addViewToVideo:
     handler: src/handlers/videos.addViewToVideo
@@ -250,6 +406,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   editVideo:
     handler: src/handlers/videos.editVideo
@@ -260,7 +418,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteVideo:
     handler: src/handlers/videos.deleteVideo
@@ -271,18 +431,22 @@ functions:
           method: get
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
-  getPresignedUrlForVideoUpload:
-    handler: src/handlers/videos.getPresignedUrlForVideoUpload
-    description: Generates a pre-signed URL allowing upload of .mp4 files to S3.
+  createUpload:
+    handler: src/handlers/videos.createUpload
+    description: Gives the browser a form for uploading a video to S3
     events:
       - http:
-          path: /getPresignedUrlForVideoUpload
-          method: get
+          path: /createUpload
+          method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addVideo:
     handler: src/handlers/videos.addVideo
@@ -293,7 +457,9 @@ functions:
           method: post
           cors: true
           authorizer:
-            name: authorizeAdmin
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   getCommentsForVideo:
     handler: src/handlers/videos.getCommentsForVideo
@@ -305,6 +471,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addCommentToVideo:
     handler: src/handlers/videos.addCommentToVideo
@@ -316,6 +484,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteCommentFromVideo:
     handler: src/handlers/videos.deleteCommentFromVideo
@@ -327,6 +497,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listUsers:
     handler: src/handlers/users.listUsers
@@ -338,6 +510,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addUser:
     handler: src/handlers/users.addUser
@@ -349,6 +523,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   editUser:
     handler: src/handlers/users.editUser
@@ -360,8 +536,11 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteUser:
+    timeout: 29
     handler: src/handlers/users.deleteUser
     description: Deletes a user
     events:
@@ -371,6 +550,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   listAllTags:
     handler: src/handlers/tags.listAllTags
@@ -382,6 +563,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   isUserAnAdmin:
     handler: src/handlers/tags.isUserAnAdmin
@@ -392,7 +575,9 @@ functions:
           method: get
           cors: true
           authorizer:
-            name: authorizeUser # Does this need to be user? I think users call this at some point
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   addTag:
     handler: src/handlers/tags.addTag
@@ -404,6 +589,8 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteTag:
     handler: src/handlers/tags.deleteTag
@@ -415,7 +602,194 @@ functions:
           cors: true
           authorizer:
             name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  reportVideo:
+    handler: src/handlers/videos.reportVideo
+    events:
+      - http:
+          path: /reportVideo
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  listModeration:
+    handler: src/handlers/videos.listModeration
+    events:
+      - http:
+          path: /listModeration
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  moderateVideo:
+    handler: src/handlers/videos.moderateVideo
+    events:
+      - http:
+          path: /moderateVideo
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  setUserStatus:
+    timeout: 29
+    handler: src/handlers/users.setUserStatus
+    events:
+      - http:
+          path: /setUserStatus
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  sendVerificationEmail:
+    handler: src/handlers/users.sendVerificationEmail
+    events:
+      - http:
+          path: /sendVerificationEmail
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getMe:
+    handler: src/handlers/users.getMe
+    events:
+      - http:
+          path: /getMe
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  verifyEmail:
+    handler: src/handlers/public.verifyEmail
+    events:
+      - http:
+          path: /verifyEmail
+          method: post
+          cors: true
+  setCover:
+    handler: src/handlers/videos.setCover
+    events:
+      - http:
+          path: /setCover
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getProfile:
+    handler: src/handlers/users.getProfile
+    events:
+      - http:
+          path: /getProfile
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getPublicProfile:
+    handler: src/handlers/public.getPublicProfile
+    events:
+      - http:
+          path: /getPublicProfile
+          method: get
+          cors: true
+  createPhotoUpload:
+    handler: src/handlers/users.createPhotoUpload
+    events:
+      - http:
+          path: /createPhotoUpload
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  updateProfile:
+    handler: src/handlers/users.updateProfile
+    events:
+      - http:
+          path: /updateProfile
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getSharedVideo:
+    handler: src/handlers/public.getSharedVideo
+    events:
+      - http:
+          path: /getSharedVideo
+          method: get
+          cors: true
+  toggleLike:
+    handler: src/handlers/videos.toggleLike
+    events:
+      - http:
+          path: /toggleLike
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  setVisibility:
+    handler: src/handlers/videos.setVisibility
+    events:
+      - http:
+          path: /setVisibility
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  upgradeLogin:
+    handler: src/handlers/users.upgradeLogin
+    events:
+      - http:
+          path: /upgradeLogin
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  loginWithEmail:
+    handler: src/handlers/public.loginWithEmail
+    events:
+      - http:
+          path: /loginWithEmail
+          method: post
+          cors: true
   register:
     handler: src/handlers/public.register
     description: Self-registration (no login required)
@@ -442,23 +816,37 @@ functions:
           cors: true
           authorizer:
             name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
-  thumbnailMaker:
-    handler: src/handlers/misc.thumbnailMaker
+  onVideoConverted:
+    ephemeralStorageSize: 2048
+    handler: src/handlers/misc.onVideoConverted
+    description: Makes the covers and publishes a video once MediaConvert has finished
     memorySize: 3008
-    timeout: 60
-    maximumEventAge: 60
-    maximumRetryAttempts: 0
-    events:
-      - s3:
-          bucket: !Ref VideoBucket
-          event: s3:ObjectCreated:*
-          rules:
-            - suffix: .mp4
-          existing: true
+    timeout: 300
     layers:
       - ${self:custom.options.ffmpegLayerArn}
+    events:
+      - eventBridge:
+          pattern:
+            source:
+              - aws.mediaconvert
+            detail-type:
+              - MediaConvert Job State Change
+            detail:
+              status:
+                - COMPLETE
+                - ERROR
+              userMetadata:
+                app:
+                  - ${self:service}-${self:provider.stage}
+  convertExistingVideos:
+    handler: src/handlers/misc.convertExistingVideos
+    description: Run by hand once to convert videos uploaded earlier
+    timeout: 300
   runAfterDeploy:
+    timeout: 300
     handler: src/handlers/misc.runAfterDeploy
   shareVideo:
     handler: src/handlers/misc.shareVideo

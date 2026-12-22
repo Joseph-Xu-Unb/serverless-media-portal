@@ -263,7 +263,7 @@ export default function Browse() {
 						<FeaturedBanner>
 							<FeaturedThumb>
 								<img
-									src={`https://${process.env.REACT_APP_imageCloudfrontDomain}/${featuredVideo.ThumbnailName}`}
+									src={featuredVideo.CoverUrl}
 									alt={featuredVideo.Title}
 								/>
 								<FeaturedBadge>Latest</FeaturedBadge>
@@ -317,7 +317,7 @@ export default function Browse() {
 					{filteredVideos.length === 0 ? (
 						<EmptyState>
 							{sortedVideos.length === 0
-								? "No videos available yet. Upload one from the Upload page!"
+								? "No videos available yet. Tap + to post one."
 								: "No videos match your search or filter."}
 						</EmptyState>
 					) : (
@@ -328,7 +328,7 @@ export default function Browse() {
 									videoHash={video.VideoHash}
 									title={video.Title}
 									date={video.VideoDate}
-									thumbnailName={video.ThumbnailName}
+									coverUrl={video.CoverUrl}
 									duration={video.Duration}
 									channel={video.Channel}
 									category={video.Category}

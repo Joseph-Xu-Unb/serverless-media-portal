@@ -3,6 +3,7 @@ const createDefaultAdminUser = require("../../application/misc/create-default-ad
 const doAnyUsersExist = require("../../application/misc/do-any-users-exist");
 const doesAdminTagExist = require("../../application/misc/does-admin-tag-exist");
 const addTag = require("../../application/tags/add-tag");
+const assignOwners = require("./assign-owners");
 const { SELF_REGISTERED_TAGS } = require("../../utility/public-views");
 
 module.exports = async () => {
@@ -17,4 +18,6 @@ module.exports = async () => {
 	for (const tag of SELF_REGISTERED_TAGS) {
 		await addTag(tag);
 	}
+
+	await assignOwners();
 };

@@ -1,15 +1,11 @@
 const getUser = require("../../application/users/get-user");
 
 module.exports = async userHash => {
-	const res = {
-		authorized: false
-	};
-	const user = await getUser(userHash);
+	const user = userHash && await getUser(userHash);
 
-	if (user) {
-		res.authorized = true;
-		res.userObj = user;
+	if (user && !user.Blocked) {
+		return { authorized: true, userObj: user };
 	}
 
-	return res;
+	return { authorized: false, isUnknownLogin: !user };
 };

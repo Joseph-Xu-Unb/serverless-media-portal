@@ -36,8 +36,8 @@ export default function Layout(props) {
 
 		if (await isUserAdmin()) {
 			_restrictedLinks.push(
-				<Link key="upload" to="/upload" className="list-group-item list-group-item-action bg-dark">
-					Upload
+				<Link key="moderation" to="/moderation" className="list-group-item list-group-item-action bg-dark">
+					Moderation
 				</Link>
 			);
 
@@ -77,6 +77,12 @@ export default function Layout(props) {
 					</Link>
 					<Link to="/blog" className="list-group-item list-group-item-action bg-dark">
 						Blog
+					</Link>
+					<Link to="/post" className="list-group-item list-group-item-action bg-dark">
+						+ Post a video
+					</Link>
+					<Link to="/u/me" className="list-group-item list-group-item-action bg-dark">
+						My profile
 					</Link>
 					{restrictedLinks.map(x => x)}
 				</div>
@@ -132,6 +138,7 @@ export default function Layout(props) {
 					</div>
 
 					<div className="d-flex align-items-center">
+						<Link to="/post" className="btn btn-sm btn-primary mr-2" aria-label="Post a video">+</Link>
 						<button
 							className="btn btn-sm mr-2"
 							onClick={toggleTheme}

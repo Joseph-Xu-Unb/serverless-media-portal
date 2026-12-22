@@ -28,31 +28,31 @@ export default function ManageUsersTable() {
 		}
 	};
 
-	const onEditClicked = userHash => {
+	const onEditClicked = userId => {
 		setModalIsOpen(true);
 		setUserIsBeingEdited(true);
-		setSelectedUser(users.find(x => x.UserHash === userHash));
+		setSelectedUser(users.find(x => x.UserId === userId));
 	};
 
 	const onDeleteClicked = (userToDelete) => {
-		const msg = userToDelete.UserHash === "$2a$10$yGsdhh0HUIWMoECia9IcLeY2R8VMPeYLWSskup3bqHdbVAmNnGNRi"
+		const msg = userToDelete.IsTemporaryAdmin
 			? "Are you sure you want to delete the temporary admin user? If you haven't created another admin user, you will lose access to this page"
 			: `Are you sure you wish to delete ${userToDelete.DisplayName} ?`;
 
 		if (window.confirm(msg)) {
-			deleteUser(userToDelete.UserHash);
+			deleteUser(userToDelete);
 		}
 	};
 
-	const deleteUser = async userHash => {
+	const deleteUser = async userToDelete => {
 		setIsLoading(true);
-		const res = await authGet(`http://localhost:3001/dev/deleteUser?userHash=${userHash}`);
+		const res = await authGet(`http://localhost:3001/dev/deleteUser?userId=${encodeURIComponent(userToDelete.UserId)}`);
 
 		if (res && res.success) {
 			addNotification("User deleted", "success");
 
 			// When users delete the temporary admin, immediately redirect them to login
-			if (userHash === "$2a$10$yGsdhh0HUIWMoECia9IcLeY2R8VMPeYLWSskup3bqHdbVAmNnGNRi") {
+			if (userToDelete.IsTemporaryAdmin) {
 				navigate("/");
 				window.location.reload("/");
 			} else {
@@ -104,7 +104,6 @@ export default function ManageUsersTable() {
 					</tr>
 					<tr>
 						<th style={{ width: "300px" }}>Name</th>
-						<th>Hash</th>
 						<th>Tags</th>
 						<th style={{ width: "130px" }}></th>
 					</tr>
@@ -112,23 +111,22 @@ export default function ManageUsersTable() {
 				<tbody>
 					{isLoading ? (
 						<tr>
-							<td colSpan="4" className="text-center">
+							<td colSpan="3" className="text-center">
 								<Spinner animation="border" size="sm" />
 							</td>
 						</tr>
 					) : (
 						users.map(user => (
-							<tr key={user.DisplayName}>
+							<tr key={user.UserId || user.DisplayName}>
 								<td>{user.DisplayName}</td>
-								<td style={{ maxWidth: "100px", textOverflow: "ellipsis", overflow: "hidden" }} title={user.UserHash}>{user.UserHash}</td>
 								<td>{user.Tags.join(", ")}</td>
 								<td>
 									<Button
 										variant="warning"
 										size="sm"
 										className="ml-auto mr-1"
-										onClick={() => onEditClicked(user.UserHash)}
-										disabled={user.UserHash === "$2a$10$yGsdhh0HUIWMoECia9IcLeY2R8VMPeYLWSskup3bqHdbVAmNnGNRi"}
+										onClick={() => onEditClicked(user.UserId)}
+										disabled={user.IsTemporaryAdmin}
 									>
 										Edit
 									</Button>

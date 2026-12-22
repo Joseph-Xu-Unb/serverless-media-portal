@@ -1,41 +1,92 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
-import styled from "styled-components";
+import { useParams, useSearchParams } from "react-router-dom";
+import styled, { keyframes } from "styled-components";
 import SpinnerCentered from "../components/SpinnerCentered";
-import { authGet } from "../lib/auth-fetch";
+import { authGet, authPost } from "../lib/auth-fetch";
+import isUserAdmin from "../lib/is-user-admin";
+import { CommentSheet, VisibilitySheet } from "../components/ShortsSheets";
 import { getSavedHashFromLocalStorage } from "../lib/local-storage";
+import loadProfile from "../lib/load-profile";
+import useVideoGestures from "../lib/use-video-gestures";
 
 const base = process.env.PUBLIC_URL || "";
 const isWeChat = () => /micromessenger/i.test(navigator.userAgent);
-const imageUrl = name => `https://${process.env.REACT_APP_imageCloudfrontDomain}/${name}`;
-const videoUrl = name => `https://${process.env.REACT_APP_videoCloudfrontDomain}/${name}`;
+// Not every phone reports this; those that don't are treated as fast
+const isSlowConnection = () => {
+	const connection = navigator.connection;
+	return Boolean(connection && (connection.saveData || /2g|3g/.test(connection.effectiveType || "")));
+};
 
-// Signed-in users swipe through everything they may see; visitors only public videos
-const loadFeed = async () => {
-	if (getSavedHashFromLocalStorage()) {
-		const res = await authGet("http://localhost:3001/dev/listAllVideosForUser");
-		if (res && res.success) {
-			return { videos: res.videos, isSignedIn: true };
+// Signed-in users swipe through everything they may see; visitors only public videos.
+// Opened from a profile, the feed is that person's videos.
+// A video opened from a link that isn't in the list is put at the front.
+const loadFeed = async (videoHash, profileId) => {
+	let videos = null;
+	let isSignedIn = false;
+
+	if (profileId) {
+		const data = await loadProfile(profileId);
+		if (data) {
+			// Ones still converting can't be played yet
+			videos = data.videos.filter(x => x.VideoUrl);
+			isSignedIn = data.isSignedIn;
 		}
 	}
 
-	const res = await authGet("http://localhost:3001/dev/listPublicVideos");
-	return { videos: (res && res.videos) || [], isSignedIn: false };
+	if (videos === null && getSavedHashFromLocalStorage()) {
+		const res = await authGet("http://localhost:3001/dev/listAllVideosForUser");
+		if (res && res.success) {
+			videos = res.videos;
+			isSignedIn = true;
+		}
+	}
+
+	if (videos === null) {
+		const res = await authGet("http://localhost:3001/dev/listPublicVideos");
+		videos = (res && res.videos) || [];
+	}
+
+	if (!profileId) {
+		videos = [...videos].sort((a, b) => (a.VideoDate < b.VideoDate ? 1 : -1));
+	}
+
+	if (!videos.some(x => x.VideoHash === videoHash)) {
+		let res = isSignedIn
+			? await authGet(`http://localhost:3001/dev/getVideo?videoHash=${videoHash}`)
+			: null;
+		if (!res || !res.success || !res.video.VideoUrl) {
+			res = await authGet(`http://localhost:3001/dev/getSharedVideo?videoHash=${videoHash}`);
+		}
+		if (res && res.success) {
+			videos = [res.video, ...videos];
+		}
+	}
+
+	return { videos, isSignedIn, start: videos.findIndex(x => x.VideoHash === videoHash) };
 };
 
 export default function Shorts() {
 	const { videoHash } = useParams();
+	const [searchParams] = useSearchParams();
 	const [feed, setFeed] = useState(null);
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [isMuted, setIsMuted] = useState(true);
 	const slides = useRef([]);
+	const [isAdmin, setIsAdmin] = useState(false);
+	const [sheet, setSheet] = useState(null);
+
+	const updateVideo = (hash, changes) => setFeed(current => ({
+		...current,
+		videos: current.videos.map(x => (x.VideoHash === hash ? { ...x, ...changes } : x))
+	}));
 
 	useEffect(() => {
-		loadFeed().then(({ videos, isSignedIn }) => {
-			const sorted = [...videos].sort((a, b) => (a.VideoDate < b.VideoDate ? 1 : -1));
-			const start = sorted.findIndex(x => x.VideoHash === videoHash);
-			setActiveIndex(Math.max(start, 0));
-			setFeed({ videos: sorted, isSignedIn, start });
+		loadFeed(videoHash, searchParams.get("user")).then(async result => {
+			setActiveIndex(Math.max(result.start, 0));
+			setFeed(result);
+			if (result.isSignedIn) {
+				setIsAdmin(await isUserAdmin());
+			}
 		});
 	}, []);
 
@@ -44,7 +95,7 @@ export default function Shorts() {
 		if (feed && feed.start > 0) {
 			slides.current[feed.start].scrollIntoView();
 		}
-	}, [feed]);
+	}, [Boolean(feed)]);
 
 	useEffect(() => {
 		if (!feed || feed.start < 0) {
@@ -61,13 +112,13 @@ export default function Shorts() {
 
 		slides.current.forEach(x => x && observer.observe(x));
 		return () => observer.disconnect();
-	}, [feed]);
+	}, [Boolean(feed)]);
 
 	// Keep the address and title on the current video, so forwarding sends that one
 	useEffect(() => {
 		const video = feed && feed.start >= 0 && feed.videos[activeIndex];
 		if (video) {
-			window.history.replaceState(window.history.state, "", `${base}/v/${video.VideoHash}`);
+			window.history.replaceState(window.history.state, "", `${base}/v/${video.VideoHash}${window.location.search}`);
 			document.title = video.Title;
 		}
 	}, [feed, activeIndex]);
@@ -91,6 +142,7 @@ export default function Shorts() {
 		<Screen>
 			<TopBar>
 				<a href={`${base}/`}>{feed.isSignedIn ? "‹ Home" : "Log in / Sign up"}</a>
+				{feed.isSignedIn && <a href={`${base}/post`} aria-label="Post a video">＋ Post</a>}
 				<button type="button" onClick={() => setIsMuted(!isMuted)}>
 					{isMuted ? "🔇 Tap for sound" : "🔊 Sound on"}
 				</button>
@@ -102,22 +154,45 @@ export default function Shorts() {
 							video={video}
 							isActive={index === activeIndex}
 							isNear={Math.abs(index - activeIndex) <= 1}
+							isNext={index === activeIndex + 1}
 							isMuted={isMuted}
 							isSignedIn={feed.isSignedIn}
+							updateVideo={updateVideo}
+							openSheet={type => setSheet({ type, hash: video.VideoHash })}
 						/>
 					</Slide>
 				))}
 			</Feed>
+			{sheet && sheet.type === "comments" && (
+				<CommentSheet
+					videoHash={sheet.hash}
+					isAdmin={isAdmin}
+					onCount={count => updateVideo(sheet.hash, { CommentCount: count })}
+					onClose={() => setSheet(null)}
+				/>
+			)}
+			{sheet && sheet.type === "visibility" && (
+				<VisibilitySheet
+					video={feed.videos.find(x => x.VideoHash === sheet.hash)}
+					onChanged={Visibility => updateVideo(sheet.hash, { Visibility })}
+					onClose={() => setSheet(null)}
+				/>
+			)}
 		</Screen>
 	);
 }
 
-function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
+function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVideo, openSheet }) {
 	const player = useRef(null);
 	const [isPaused, setIsPaused] = useState(false);
 	const [notice, setNotice] = useState("");
 	const hasCountedView = useRef(false);
-	const isPublic = Array.isArray(video.Tags) && video.Tags.includes("Public");
+	const [time, setTime] = useState(0);
+	const [duration, setDuration] = useState(video.Duration || 0);
+	const [burst, setBurst] = useState(0);
+	const canShare = video.Visibility === "public";
+	const canInteract = isSignedIn;
+	const channel = video.OwnerName || "My Vlog";
 
 	useEffect(() => {
 		const el = player.current;
@@ -133,6 +208,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
 			}
 		} else {
 			el.pause();
+			el.playbackRate = 1;
 			setNotice("");
 		}
 	}, [isActive, isNear]);
@@ -145,7 +221,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
 
 	const onPlay = () => {
 		setIsPaused(false);
-		if (isSignedIn && !hasCountedView.current) {
+		if (canInteract && !hasCountedView.current) {
 			hasCountedView.current = true;
 			authGet(`http://localhost:3001/dev/addViewToVideo?videoHash=${video.VideoHash}`);
 		}
@@ -154,23 +230,77 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
 	const togglePlay = () => {
 		const el = player.current;
 		if (el.paused) {
-			el.play();
+			const playing = el.play();
+			if (playing) {
+				playing.catch(() => setIsPaused(true));
+			}
 		} else {
 			el.pause();
 		}
 	};
 
+	const needAccount = () => setNotice("Log in or sign up (top left) to like and comment.");
+
+	const like = async () => {
+		if (!canInteract) {
+			needAccount();
+			return;
+		}
+
+		const before = { HasLiked: video.HasLiked, LikeCount: video.LikeCount || 0 };
+		const liked = !before.HasLiked;
+		updateVideo(video.VideoHash, { HasLiked: liked, LikeCount: before.LikeCount + (liked ? 1 : -1) });
+
+		const res = await authPost("http://localhost:3001/dev/toggleLike", { VideoHash: video.VideoHash, Liked: liked });
+		updateVideo(video.VideoHash, res && res.success ? { HasLiked: res.HasLiked, LikeCount: res.LikeCount } : before);
+	};
+
+	const report = async () => {
+		const reason = window.prompt("What is wrong with this video?");
+		if (reason === null) {
+			return;
+		}
+		const res = await authPost("http://localhost:3001/dev/reportVideo", { VideoHash: video.VideoHash, Reason: reason });
+		setNotice(res && res.success ? "Thanks. The site owner will take a look." : "Couldn't send your report.");
+	};
+
+	// Double-tap only ever likes; the heart button is how to take it back
+	const doubleTapLike = () => {
+		setBurst(x => x + 1);
+		if (!video.HasLiked) {
+			like();
+		}
+	};
+
+	const gestures = useVideoGestures({ player, togglePlay, onDoubleTap: doubleTapLike });
+
+	const seek = e => {
+		const value = Number(e.target.value);
+		setTime(value);
+		if (player.current) {
+			player.current.currentTime = value;
+		}
+	};
+
+	// The first video plays; the next one is fetched ahead, only its start on a slow connection
+	const preload = isActive || (isNext && !isSlowConnection()) ? "auto" : "metadata";
+
 	const share = async () => {
 		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
 
-		if (!isPublic) {
-			setNotice("Private video: only members with access can open this link.");
-		} else if (isWeChat()) {
+		if (!canShare) {
+			setNotice(video.CanManage
+				? "This video is private. Make it public first."
+				: "This video is private and can't be forwarded.");
+			return;
+		}
+
+		if (isWeChat()) {
 			setNotice("Tap ··· at the top right to forward this video.");
 			return;
 		}
 
-		if (navigator.share && !isWeChat()) {
+		if (navigator.share) {
 			try {
 				await navigator.share({ title: video.Title, url });
 				return;
@@ -181,9 +311,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
 
 		try {
 			await navigator.clipboard.writeText(url);
-			if (isPublic) {
-				setNotice("Link copied");
-			}
+			setNotice("Link copied");
 		} catch {
 			window.prompt("Copy this link:", url);
 		}
@@ -194,29 +322,57 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn }) {
 			{isNear ? (
 				<video
 					ref={player}
-					src={videoUrl(video.VideoFileName)}
-					poster={imageUrl(video.ThumbnailName)}
-					preload="auto"
+					src={video.VideoUrl}
+					poster={video.CoverUrl}
+					preload={preload}
 					loop
 					muted
 					playsInline
 					webkit-playsinline="true"
 					x5-playsinline="true"
 					x5-video-player-type="h5-page"
-					onClick={togglePlay}
+					{...gestures.handlers}
+					onLoadedMetadata={e => setDuration(e.target.duration)}
+					onTimeUpdate={e => setTime(e.target.currentTime)}
+					onError={() => setNotice("This video didn't load. Reload the page to try again.")}
 					onPlay={onPlay}
 					onPause={() => setIsPaused(isActive)}
 				/>
 			) : (
-				<img src={imageUrl(video.ThumbnailName)} alt="" loading="lazy" />
+				<img src={video.CoverUrl} alt="" loading="lazy" />
+			)}
+			{gestures.isFast && <Speed>2× speed</Speed>}
+			{burst > 0 && <Burst key={burst} aria-hidden="true">♥</Burst>}
+			{isActive && duration > 0 && (
+				<Progress type="range" min="0" max={duration} step="0.1" value={Math.min(time, duration)}
+					onChange={seek} aria-label="Position in video" />
 			)}
 			{isActive && isPaused && <PlayButton type="button" onClick={togglePlay} aria-label="Play">▶</PlayButton>}
 			<Actions>
+				<Avatar as={video.OwnerId ? "a" : "div"} title={channel}
+					href={video.OwnerId ? `${base}/u/${video.OwnerId}` : undefined} aria-label={`${channel}'s profile`}>
+					{video.OwnerPhotoUrl ? <img src={video.OwnerPhotoUrl} alt="" /> : channel.charAt(0).toUpperCase()}
+				</Avatar>
+				<button type="button" onClick={like} aria-pressed={Boolean(video.HasLiked)} aria-label="Like">
+					<Heart liked={video.HasLiked}>♥</Heart><span>{video.LikeCount || 0}</span>
+				</button>
+				<button type="button" onClick={() => (canInteract ? openSheet("comments") : needAccount())} aria-label="Comments">
+					💬<span>{video.CommentCount || 0}</span>
+				</button>
 				<button type="button" onClick={share}>↗<span>Share</span></button>
-				{isSignedIn && <a href={`${base}/watch/${video.VideoHash}`}>💬<span>Details</span></a>}
+				{video.CanManage && (
+					<button type="button" onClick={() => openSheet("visibility")}>
+						{video.Visibility === "public" ? "🌍" : "🔒"}
+						<span>{video.Visibility}</span>
+					</button>
+				)}
+				{canInteract && !video.IsMine && <button type="button" onClick={report}>⚑<span>Report</span></button>}
+				{canInteract && <a href={`${base}/watch/${video.VideoHash}`}>ⓘ<span>Details</span></a>}
 			</Actions>
 			<Caption>
-				<strong>{video.Title}</strong>
+				<strong>@{channel}</strong>
+				{!(video.Description || "").startsWith(video.Title) && <div>{video.Title}</div>}
+				{video.Hidden && <em>Hidden by the site owner</em>}
 				<p>{video.Description}</p>
 				{notice && <em>{notice}</em>}
 			</Caption>
@@ -253,11 +409,60 @@ const Slide = styled.section`
 	scroll-snap-align: start;
 	scroll-snap-stop: always;
 
-	video, img {
+	> video, > img {
 		width: 100%;
 		height: 100%;
 		object-fit: contain;
 	}
+
+	/* Holding a finger down plays faster instead of opening the phone's menu */
+	> video {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+`;
+
+const Speed = styled.div`
+	position: absolute;
+	top: 56px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.6);
+	pointer-events: none;
+`;
+
+const pop = keyframes`
+	0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+	20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+	80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+	100% { opacity: 0; transform: translate(-50%, -70%) scale(1); }
+`;
+
+const Burst = styled.div`
+	position: absolute;
+	top: 45%;
+	left: 50%;
+	font-size: 7rem;
+	color: #fe2c55;
+	pointer-events: none;
+	opacity: 0;
+	animation: ${pop} 0.8s ease-out;
+`;
+
+const Progress = styled.input`
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 2px;
+	width: calc(100% - 16px);
+	height: 20px;
+	z-index: 1;
+	accent-color: #fff;
+	/* Dragging it must not scroll the feed */
+	touch-action: none;
 `;
 
 const TopBar = styled.div`
@@ -286,6 +491,7 @@ const Actions = styled.div`
 	position: absolute;
 	right: 12px;
 	bottom: 110px;
+	max-height: calc(100% - 160px);
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
@@ -294,6 +500,29 @@ const Actions = styled.div`
 	text-shadow: 0 1px 3px #000;
 
 	span { display: block; font-size: 0.75rem; }
+`;
+
+const Avatar = styled.div`
+	width: 46px;
+	height: 46px;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	background: linear-gradient(135deg, #7b2ff7, #f0567a);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 1.2rem;
+	font-weight: 700;
+	overflow: hidden;
+
+	img { width: 100%; height: 100%; object-fit: cover; }
+`;
+
+const Heart = styled.i`
+	font-style: normal;
+	font-size: 2.1rem;
+	line-height: 1;
+	color: ${props => (props.liked ? "#fe2c55" : "#fff")};
 `;
 
 const Caption = styled.div`

@@ -21,9 +21,13 @@ module.exports.getAuthToken = event => {
 	} else if (event.authorizationToken) {
 		return event.authorizationToken;
 	} else {
-		return event.headers.Authorization;
+		const headers = event.headers || {};
+		return headers.Authorization || headers.authorization;
 	}
 };
+
+module.exports.getSourceIp = event =>
+	(event && event.requestContext && event.requestContext.identity && event.requestContext.identity.sourceIp) || "unknown";
 
 module.exports.getUserFromEvent = event => {
 	if (event && event.requestContext && event.requestContext.authorizer && event.requestContext.authorizer.user) {

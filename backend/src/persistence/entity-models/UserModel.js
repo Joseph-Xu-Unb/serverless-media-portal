@@ -1,3 +1,7 @@
+const getRandomString = require("../../utility/get-random-string");
+
+const OPTIONAL_FIELDS = ["EmailVerified", "Blocked", "Bio", "PhotoName", "TermsAcceptedOn"];
+
 module.exports = class UserModel {
 	constructor(data) {
 		if (!data) {
@@ -20,6 +24,20 @@ module.exports = class UserModel {
 			this.Tags = data.Tags;
 		}
 
+		// Kept when an admin edits the user
+		if (data.Email) {
+			this.Email = data.Email;
+			this.EmailHash = data.EmailHash;
+		}
+
+		for (const field of OPTIONAL_FIELDS) {
+			if (data[field] !== undefined) {
+				this[field] = data[field];
+			}
+		}
+
+		// Shown to other people. The UserHash is the login, so it never is.
+		this.UserId = data.UserId || getRandomString(12);
 		this.UserHash = data.UserHash;
 		this.DisplayName = data.DisplayName;
 	}

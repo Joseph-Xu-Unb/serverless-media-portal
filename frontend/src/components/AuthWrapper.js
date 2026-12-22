@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Spinner } from "react-bootstrap";
-import { logUserIn } from "../lib/auth-fetch";
+import { logUserIn, logInAndUpgrade } from "../lib/auth-fetch";
 import { Login } from "./Login";
 
 export function AuthWrapper(props) {
@@ -12,11 +12,12 @@ export function AuthWrapper(props) {
 		processLogin(false);
 	}, []);
 
-	const processLogin = async (userInitiatedLogin, hash = undefined, fallbackHash = undefined) => {
+	// The spinner is only for the first check, so the form keeps its values while signing in
+	const processLogin = async (userInitiatedLogin, hash = undefined, oldHashes = []) => {
 		try {
-			setIsLoading(true);
+			setHasFailedLoginAttempts(false);
 
-			if (await logUserIn(hash) || (fallbackHash && await logUserIn(fallbackHash))) {
+			if (await logUserIn(hash) || await logInAndUpgrade(hash, oldHashes)) {
 				setIsAuthorized(true);
 			} else if (userInitiatedLogin) {
 				setHasFailedLoginAttempts(true);
@@ -25,6 +26,7 @@ export function AuthWrapper(props) {
 			setIsLoading(false);
 		} catch (e) {
 			console.error(e);
+			setIsLoading(false);
 		}
 	};
 
@@ -36,8 +38,10 @@ export function AuthWrapper(props) {
 		}
 	};
 
-	// Short video links are open to visitors; the API only gives them public videos
-	const isShortVideoPage = window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}/v/`);
+	// Open to visitors: shared videos, profiles, the terms and email confirmation.
+	// The API still only gives visitors public videos.
+	const isOpenPage = ["/v/", "/u/", "/terms", "/verify"].some(path =>
+		window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}${path}`));
 
 	return (
 		<div>
@@ -47,7 +51,7 @@ export function AuthWrapper(props) {
 					role="status"
 					style={style.centered}
 				/>
-			) : !isAuthorized && !isShortVideoPage ? (
+			) : !isAuthorized && !isOpenPage ? (
 				<Login
 					processLogin={processLogin}
 					hasFailedLoginAttempts={hasFailedLoginAttempts}

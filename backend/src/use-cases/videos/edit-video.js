@@ -1,22 +1,21 @@
+const retryOnConflict = require("../../utility/retry-on-conflict");
 const addVideo = require("../../application/videos/add-video");
-const getVideo = require("../../application/videos/get-video");
+const getManageableVideo = require("../../application/videos/get-manageable-video");
 const VideoModel = require("../../persistence/entity-models/VideoModel");
+const { isAdmin } = require("../../utility/access");
 
-module.exports = async formData => {
-	const existingVideo = await getVideo(formData.VideoHash);
+module.exports = async (formData, user) => retryOnConflict(async () => {
+	const existing = await getManageableVideo(formData.VideoHash, user);
+	const changes = {
+		Title: formData.Title,
+		VideoDate: formData.VideoDate,
+		Description: formData.Description
+	};
 
-	if (!existingVideo) {
-		throw new Error(`Video with hash ${formData.VideoHash} not found`);
+	if (isAdmin(user)) {
+		changes.ViewCount = formData.ViewCount;
+		changes.Tags = formData.Tags;
 	}
 
-	const newVideoModel = new VideoModel({
-		...existingVideo,
-		Title: formData.Title,
-		ViewCount: formData.ViewCount,
-		VideoDate: formData.VideoDate,
-		Description: formData.Description,
-		Tags: formData.Tags
-	});
-
-	await addVideo(newVideoModel);
-};
+	await addVideo(new VideoModel({ ...existing, ...changes }));
+});

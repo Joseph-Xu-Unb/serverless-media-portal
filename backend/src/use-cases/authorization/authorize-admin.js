@@ -1,20 +1,8 @@
-const getUser = require("../../application/users/get-user");
+const authorizeUser = require("./authorize-user");
+const { isAdmin } = require("../../utility/access");
 
 module.exports = async userHash => {
-	const res = {
-		authorized: false
-	};
+	const res = await authorizeUser(userHash);
 
-	const user = await getUser(userHash);
-
-	if (user && isUserAnAdmin(user)) {
-		res.authorized = true;
-		res.userObj = user;
-	}
-
-	return res;
+	return res.authorized && !isAdmin(res.userObj) ? { authorized: false } : res;
 };
-
-const isUserAnAdmin = userObj => userObj
-	&& userObj.Tags
-	&& userObj.Tags.includes("Admin");

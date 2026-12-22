@@ -7,7 +7,7 @@ export default function VideoThumbnail({
 	videoHash,
 	title,
 	date,
-	thumbnailName,
+	coverUrl,
 	duration,
 	channel = "My Vlog",
 	category
@@ -46,7 +46,7 @@ export default function VideoThumbnail({
 			<WrapperLink to={`/v/${videoHash}`}>
 				<ThumbnailImageContainer>
 					<img
-						src={`https://${process.env.REACT_APP_imageCloudfrontDomain}/${thumbnailName}`}
+						src={coverUrl}
 						alt={title}
 						loading="lazy"
 					/>

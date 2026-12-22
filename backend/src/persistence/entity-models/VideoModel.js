@@ -1,12 +1,18 @@
 const getRandomString = require("../../utility/get-random-string");
 
+// Every save rebuilds the record from this model, so a field not listed here is lost
+const OPTIONAL_FIELDS = [
+	"Visibility", "Status", "SourceKey", "OriginalFileName", "ConvertRequestedOn",
+	"OwnerId", "Hidden", "OwnerBlocked", "Reports", "Version"
+];
+
 module.exports = class VideoModel {
 	constructor(data) {
 		if (!data) {
 			throw new Error("No video data provided");
 		}
 
-		if (!data.Title || data.Title.length <= 0 || data.Title.length > 50) {
+		if (typeof data.Title !== "string" || data.Title.length <= 0 || data.Title.length > 50) {
 			throw new Error("A valid title with max 50 chars must be provided");
 		}
 
@@ -34,15 +40,21 @@ module.exports = class VideoModel {
 			this.UploadedOn = data.UploadedOn;
 		}
 
-		if (!data.VideoDate || Number.isNaN(Date.parse(data.VideoDate))) {
+		// Date.parse alone accepts almost any text with a year in it
+		if (!/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(data.VideoDate) || Number.isNaN(Date.parse(data.VideoDate))) {
 			throw new Error("Valid video date must be supplied");
+		}
+
+		if (data.Description && typeof data.Description !== "string") {
+			throw new Error("Description must be text");
 		}
 
 		if (data.Description && data.Description.length > 5000) {
 			throw new Error("Optional description cannot exceed 5000 chars");
 		}
 
-		if (!data.Duration) {
+		// Not known until a video has been converted
+		if (!data.Duration && data.Status !== "processing" && data.Status !== "failed") {
 			throw new Error("VideoModel must have a duration");
 		}
 
@@ -61,10 +73,17 @@ module.exports = class VideoModel {
 		this.Description = data.Description || "";
 		this.VideoDate = data.VideoDate;
 		this.Title = data.Title;
-		this.Duration = data.Duration;
+		this.Duration = data.Duration || 0;
 		this.Tags = data.Tags;
 		this.VideoFileName = data.VideoFileName;
 		this.ThumbnailName = data.ThumbnailName;
 		this.Comments = data.Comments;
+		// Every save rebuilds the record, so these must be copied or they are lost
+		this.Likes = data.Likes || [];
+		for (const field of OPTIONAL_FIELDS) {
+			if (data[field] !== undefined) {
+				this[field] = data[field];
+			}
+		}
 	}
 };

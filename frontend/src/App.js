@@ -6,10 +6,14 @@ import Browse from "./pages/Browse";
 import Watch from "./pages/Watch";
 import { createBrowserHistory } from "history";
 import { AuthWrapper } from "./components/AuthWrapper";
-import Upload from "./pages/Upload";
+import Post from "./pages/Post";
+import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Blog from "./pages/Blog";
 import Shorts from "./pages/Shorts";
+import Terms from "./pages/Terms";
+import VerifyEmail from "./pages/VerifyEmail";
+import Moderation from "./pages/Moderation";
 import { ToastProvider } from "react-toast-notifications";
 
 export const history = createBrowserHistory({
@@ -24,14 +28,18 @@ export default function App() {
 				<Router basename={process.env.PUBLIC_URL}>
 					<Routes>
 						<Route path="/v/:videoHash" element={<Shorts />} />
+						<Route path="/terms" element={<Terms />} />
+						<Route path="/post" element={<Post />} />
+						<Route path="/u/:userId" element={<Profile />} />
+						<Route path="/verify" element={<VerifyEmail />} />
 						<Route path="/*" element={
 							<Layout>
 								<Routes>
 									<Route path="/" exact element={<Browse />} />
 									<Route path="/blog" exact element={<Blog />} />
 									<Route path="/watch/:videoHash" exact element={<Watch />} />
-									<Route path="/upload" exact element={<Upload />} />
 									<Route path="/settings" exact element={<Settings />} />
+									<Route path="/moderation" exact element={<Moderation />} />
 								</Routes>
 							</Layout>
 						} />

@@ -4,7 +4,7 @@ import { Col, Row } from "react-bootstrap";
 import styled from "styled-components/macro";
 import SpinnerCentered from "../components/SpinnerCentered";
 import { VideoPlayer } from "../components/VideoPlayer";
-import { authGet } from "../lib/auth-fetch";
+import { authGet, authPost } from "../lib/auth-fetch";
 import getDateString from "../lib/get-date-string";
 import { RelatedVideosPane } from "../components/RelatedVideosPane";
 import { CommentPane } from "../components/CommentPane";
@@ -61,8 +61,6 @@ export default function Watch() {
 	const { videoHash } = useParams();
 	const [isLoading, setIsLoading] = useState(true);
 	const [isUserAnAdmin, setIsUserAnAdmin] = useState(false);
-	const [likes, setLikes] = useState(0);
-	const [hasLiked, setHasLiked] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const isWeChat = /micromessenger/i.test(navigator.userAgent);
 
@@ -90,22 +88,14 @@ export default function Watch() {
 		}
 	};
 
-	useEffect(() => {
-		if (videoHash) {
-			const savedLikes = parseInt(localStorage.getItem(`smp_likes_${videoHash}`) || "0", 10);
-			const savedHasLiked = localStorage.getItem(`smp_liked_${videoHash}`) === "1";
-			setLikes(savedLikes);
-			setHasLiked(savedHasLiked);
-		}
-	}, [videoHash]);
+	const likes = video.LikeCount || 0;
+	const hasLiked = Boolean(video.HasLiked);
 
-	const handleLike = () => {
-		const nextLiked = !hasLiked;
-		const nextLikes = Math.max(0, likes + (nextLiked ? 1 : -1));
-		setHasLiked(nextLiked);
-		setLikes(nextLikes);
-		localStorage.setItem(`smp_likes_${videoHash}`, String(nextLikes));
-		localStorage.setItem(`smp_liked_${videoHash}`, nextLiked ? "1" : "0");
+	const handleLike = async () => {
+		const res = await authPost("http://localhost:3001/dev/toggleLike", { VideoHash: videoHash, Liked: !hasLiked });
+		if (res && res.success) {
+			setVideo({ ...video, HasLiked: res.HasLiked, LikeCount: res.LikeCount });
+		}
 	};
 
 	useEffect(() => {
@@ -190,7 +180,7 @@ export default function Watch() {
 
 								<div className="d-flex justify-content-between align-items-end">
 									<VideoDescription>{video.Description}</VideoDescription>
-									<EditVideoButtons isUserAnAdmin={isUserAnAdmin} />
+									<EditVideoButtons canManage={video.CanManage} isUserAnAdmin={isUserAnAdmin} />
 								</div>
 							</VideoMetadataContainer>
 

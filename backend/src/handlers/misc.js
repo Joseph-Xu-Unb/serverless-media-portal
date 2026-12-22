@@ -1,11 +1,15 @@
-const makeThumbnail = require("../application/misc/thumbnail-generation/make-thumbnail");
+const finishConversion = require("../use-cases/videos/finish-conversion");
+const convertExistingVideos = require("../use-cases/videos/convert-existing-videos");
 const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
-const getVideo = require("../use-cases/videos/get-video");
+const getVideo = require("../application/videos/get-video");
 const { extractQueryStringParam } = require("../utility/request-helpers");
-const { PUBLIC_TAG } = require("../utility/public-views");
+const { canOpenByLink } = require("../utility/access");
+const { getMedia } = require("../utility/media-links");
 
-const FRONTEND_URL = "https://d1fcubabl0rkm4.cloudfront.net";
+const FRONTEND_URL = process.env.frontendUrl;
+// Chat apps may fetch the preview cover some time after the link is forwarded
+const PREVIEW_LIFETIME_SECONDS = 24 * 60 * 60;
 
 const escapeHtml = (str = "") =>
 	String(str)
@@ -17,13 +21,16 @@ const escapeHtml = (str = "") =>
 module.exports.shareVideo = async event => {
 	try {
 		const videoHash = extractQueryStringParam(event, "videoHash");
-		// Only public videos get a preview; others fail here and are just redirected
-		const video = await getVideo(videoHash, { Tags: [PUBLIC_TAG] });
+		// Private videos get no preview; they fail here and are just redirected
+		const video = await getVideo(videoHash);
+		if (!video || !canOpenByLink(video)) {
+			throw new Error("No preview for this video");
+		}
 		const title = escapeHtml(video.Title || "Watch Video");
 		const description = escapeHtml(video.Description || "Watch this video on Family Media & Vlog Portal");
-		const imageUrl = video.ThumbnailName
-			? `https://${process.env.imageCloudfrontDomain}/${video.ThumbnailName}`
-			: `${FRONTEND_URL}/logo512.png`;
+		const imageUrl = escapeHtml(video.ThumbnailName
+			? (await getMedia()).imageUrl(video.ThumbnailName, PREVIEW_LIFETIME_SECONDS)
+			: `${FRONTEND_URL}/logo512.png`);
 		const watchUrl = `${FRONTEND_URL}/v/${videoHash}`;
 
 		const html = `<!DOCTYPE html>
@@ -67,9 +74,11 @@ module.exports.handshake = async () => {
 	return ResponseFactory.getSuccessResponse();
 };
 
-module.exports.thumbnailMaker = async event => {
-	await makeThumbnail(event);
+module.exports.onVideoConverted = async event => {
+	await finishConversion(event.detail);
 };
+
+module.exports.convertExistingVideos = async event => convertExistingVideos(event);
 
 module.exports.runAfterDeploy = async event => {
 	await runAfterDeploy();

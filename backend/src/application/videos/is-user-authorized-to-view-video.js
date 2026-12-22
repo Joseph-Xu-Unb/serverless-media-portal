@@ -1,6 +1,3 @@
-module.exports = async (video, user) => {
-	const isUserAnAdmin = user.Tags.includes("Admin");
-	const isUserAuthorized = video.Tags.some(x => user.Tags.includes(x));
+const { canView } = require("../../utility/access");
 
-	return isUserAnAdmin || isUserAuthorized;
-};
+module.exports = async (video, user) => canView(video, user);

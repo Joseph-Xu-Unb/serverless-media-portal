@@ -14,7 +14,8 @@ module.exports = class Dynamo {
 	async GetRecordFromTable(tableName, key, value) {
 		const params = {
 			Key: { ...marshall({ [key]: value }) },
-			TableName: tableName
+			TableName: tableName,
+			ConsistentRead: true
 		};
 
 		const res = await this.sdk.getItem(params).promise();

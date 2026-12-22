@@ -1,38 +1,41 @@
 const AWS = require("aws-sdk");
 
+const UPLOAD_LINK_SECONDS = 60 * 60;
+
 module.exports = class S3 {
 	constructor() {
-		this.sdk = new AWS.S3();
+		this.sdk = new AWS.S3({ signatureVersion: "v4" });
 	}
 
 	GetSdk() {
 		return this.sdk;
 	}
 
-	async GetPresignedUrlForVideoUpload(fileNameWithExtension) {
-		const s3Params = {
-			Bucket: process.env.videoBucketName,
-			Key: fileNameWithExtension,
-			Expires: 300,
-			ContentType: "video/mp4",
-			ACL: "public-read"
+	// A browser upload form. S3 itself refuses anything larger than maxBytes.
+	CreateUploadForm(bucket, key, contentType, maxBytes) {
+		const params = {
+			Bucket: bucket,
+			Expires: UPLOAD_LINK_SECONDS,
+			Fields: { key, "Content-Type": contentType },
+			Conditions: [["content-length-range", 1, maxBytes]]
 		};
-		const uploadUrl = await this.sdk.getSignedUrlPromise("putObject", s3Params);
 
-		return uploadUrl;
+		return new Promise((resolve, reject) => {
+			this.sdk.createPresignedPost(params, (error, data) => (error ? reject(error) : resolve(data)));
+		});
 	}
 
-	async DeleteVideo(fileNameWithExtension) {
-		await this.sdk.deleteObject({
-			Bucket: process.env.videoBucketName,
-			Key: fileNameWithExtension
-		}).promise();
+	// Undefined if there is no such file
+	async GetSize(bucket, key) {
+		try {
+			const res = await this.sdk.headObject({ Bucket: bucket, Key: key }).promise();
+			return res.ContentLength;
+		} catch {
+			return undefined;
+		}
 	}
 
-	async DeleteThumbnail(fileNameWithExtension) {
-		await this.sdk.deleteObject({
-			Bucket: process.env.imageBucketName,
-			Key: fileNameWithExtension
-		}).promise();
+	async Delete(bucket, key) {
+		await this.sdk.deleteObject({ Bucket: bucket, Key: key }).promise();
 	}
 };

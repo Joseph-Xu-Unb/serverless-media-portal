@@ -41,7 +41,7 @@ export function RelatedVideosPane() {
 						videoHash={video.VideoHash}
 						title={video.Title}
 						date={video.VideoDate}
-						thumbnailName={video.ThumbnailName}
+						coverUrl={video.CoverUrl}
 						duration={video.Duration}
 					/>
 				))
