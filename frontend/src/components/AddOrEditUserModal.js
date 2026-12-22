@@ -46,14 +46,20 @@ export function AddOrEditUserModal({ user, isOpen, close, editUserMode }) {
 
 	const getFormData = form => {
 		const formData = Object.fromEntries(new FormData(form).entries());
-		
-		const dataObj = {
-			UserHash: getUserHash(formData),
+
+		if (editUserMode) {
+			return {
+				UserId: formData.userId,
+				DisplayName: formData.displayName,
+				Tags: getSelectedTags(formData)
+			};
+		}
+
+		return {
+			UserHash: generateUserHash(formData.displayName, formData.password),
 			DisplayName: formData.displayName,
 			Tags: getSelectedTags(formData)
 		};
-
-		return dataObj;
 	};
 
 	const performFormUpload = async formData => {
@@ -75,14 +81,6 @@ export function AddOrEditUserModal({ user, isOpen, close, editUserMode }) {
 		const selectedTags = Object.keys(formData).filter(key => allTags.includes(key));
 
 		return selectedTags;
-	};
-
-	const getUserHash = formData => {
-		const userHash = editUserMode 
-			? formData.userHash
-			: generateUserHash(formData.displayName, formData.password);
-
-		return userHash;
 	};
 
 	const addNotification = (msg, type) => {
@@ -107,7 +105,7 @@ export function AddOrEditUserModal({ user, isOpen, close, editUserMode }) {
 			</Modal.Header>
 			<Modal.Body>
 				<Form onSubmit={onSubmit} id="upload-form" className="w-100">
-					<Form.Control name="userHash" type="hidden" defaultValue={user.UserHash} required />
+					<Form.Control name="userId" type="hidden" defaultValue={user.UserId || ""} />
 
 					<Form.Row>
 						<Form.Label column xs={3}>Name:</Form.Label>

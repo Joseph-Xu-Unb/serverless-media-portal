@@ -47,7 +47,9 @@ module.exports.editUser = async event => {
 
 module.exports.deleteUser = async event => {
 	try {
-		await deleteUser(extractQueryStringParam(event, "userHash"));
+		const userId = extractQueryStringParam(event, "userId");
+		const userHash = extractQueryStringParam(event, "userHash");
+		await deleteUser({ userId, userHash });
 
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
