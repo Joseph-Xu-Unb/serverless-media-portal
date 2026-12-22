@@ -243,7 +243,7 @@ const pageErrors = [];
 
 	await step("the admin's settings page still works", owner, async page => {
 		await go(page, "/settings");
-		await see(page, "bob@example.com");
+		await page.getByRole("cell", { name: "Bob", exact: true }).waitFor();
 	});
 
 	await step("nobody else's login code ever reached another person", bob, async () => {
