@@ -198,7 +198,6 @@ export default function Post() {
 				<Form.Label htmlFor="visibility">Who can watch?</Form.Label>
 				<Form.Control as="select" id="visibility" value={visibility} onChange={e => setVisibility(e.target.value)} className="mb-3">
 					<option value="private">Private</option>
-					<option value="shareable">Anyone with the link</option>
 					<option value="public">{me.IsAdmin ? "Public" : "Public (after approval)"}</option>
 				</Form.Control>
 

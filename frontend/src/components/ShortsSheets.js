@@ -99,8 +99,7 @@ export function CommentSheet({ videoHash, isAdmin, onCount, onClose }) {
 }
 
 const OPTIONS = [
-	{ value: "public", label: "🌍 Public", help: "Anyone can watch, and visitors see it in the feed. Members' videos need approval first." },
-	{ value: "shareable", label: "🔗 Shareable", help: "Anyone with the link can watch" },
+	{ value: "public", label: "🌍 Public", help: "Anyone can watch and forward it. Members' videos need approval first." },
 	{ value: "private", label: "🔒 Private", help: "Only you, admins and people you have been grouped with" }
 ];
 

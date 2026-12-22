@@ -4,7 +4,6 @@ import { authGet, authPost } from "../lib/auth-fetch";
 
 const OPTIONS = [
 	["private", "Private"],
-	["shareable", "Anyone with the link"],
 	["public", "Public"]
 ];
 

@@ -1,13 +1,16 @@
 // Who may see and change a video. Every endpoint goes through these.
 
 /**
- * public:    anyone can watch, and it is listed for visitors
- * shareable: anyone with the link can watch, but it isn't listed for visitors
- * private:   only its owner, admins, and members whose tags match
+ * public:  anyone can watch and forward it, and it is listed for visitors
+ * private: only its owner, admins, and members whose tags match
  */
-const VISIBILITIES = ["public", "shareable", "private"];
+const VISIBILITIES = ["public", "private"];
 
 const storedVisibility = video => {
+	// A link-only setting that no longer exists. Never make such a video wider than it was asked to be.
+	if (video.Visibility === "shareable") {
+		return "private";
+	}
 	if (VISIBILITIES.includes(video.Visibility)) {
 		return video.Visibility;
 	}

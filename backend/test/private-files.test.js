@@ -37,15 +37,18 @@ test("links are signed, expire, and cover exactly one file", () => {
 test("visitors get links for public videos only", async () => {
 	fake.reset();
 	addVideo({ VideoHash: "pub00000000", Visibility: "public" });
-	addVideo({ VideoHash: "shr00000000", Visibility: "shareable" });
+	addVideo({ VideoHash: "pub11111111", Visibility: "public" });
+	// Left over from the removed link-only setting: must not become public
+	addVideo({ VideoHash: "shr00000000", Visibility: "shareable", Tags: ["Public"] });
 	addVideo({ VideoHash: "prv00000000", Visibility: "private" });
 
 	const feed = body(await open.listPublicVideos(event())).videos;
-	assert.deepStrictEqual(feed.map(x => x.VideoHash), ["pub00000000"]);
+	assert.deepStrictEqual(feed.map(x => x.VideoHash), ["pub00000000", "pub11111111"]);
 	assert.ok(verify(feed[0].VideoUrl).isValid);
 
 	const bySharedLink = async videoHash => body(await open.getSharedVideo(event({ query: { videoHash } })));
-	assert.ok(verify((await bySharedLink("shr00000000")).video.CoverUrl).isValid);
+	assert.ok(verify((await bySharedLink("pub00000000")).video.CoverUrl).isValid);
+	assert.strictEqual((await bySharedLink("shr00000000")).success, false);
 	const refused = await bySharedLink("prv00000000");
 	assert.strictEqual(refused.success, false);
 	assert.strictEqual(JSON.stringify(refused).includes("Signature"), false);

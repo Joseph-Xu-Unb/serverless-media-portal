@@ -17,7 +17,7 @@ export default function Terms() {
 				<li>We keep your username, email address, the videos, comments and likes you add, and a profile photo and bio if you give them.</li>
 				<li>They are stored with Amazon Web Services in Canada. Video is delivered through Amazon&apos;s worldwide network.</li>
 				<li>Your email is used to confirm your account. It is not shown to other members or sold.</li>
-				<li>Anyone with the link can watch a Shareable video. Anyone at all can watch a Public one.</li>
+				<li>Anyone can watch and forward a Public video. A Private one is not open to the public.</li>
 				<li>Ask the site owner to delete your account and videos at any time.</li>
 			</ul>
 		</MobilePage>

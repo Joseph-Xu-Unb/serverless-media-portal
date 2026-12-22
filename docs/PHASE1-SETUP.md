@@ -73,7 +73,7 @@ Use an iPhone, an Android phone and WeChat.
 - [ ] A test member gets the email, posts, and cannot see your private videos.
 - [ ] Their public video stays hidden until you approve it.
 - [ ] A 51 MB file and a third video in one day are refused.
-- [ ] Forwarding a shareable video in WeChat shows the cover.
+- [ ] Forwarding a public video in WeChat shows the cover.
 - [ ] Double-tap, press-and-hold, the progress bar and swiping all behave.
 
 ## Good to know
@@ -81,7 +81,7 @@ Use an iPhone, an Android phone and WeChat.
 - Video links last about four hours. A page left open longer needs a reload.
 - The daily limit resets at midnight UTC (8 pm in New Brunswick in winter).
 - New costs: MediaConvert per minute of video, and SES per email.
-- A member's **Shareable** video can be watched by anyone with the link *without* approval.
-  Approval applies to Public only.
+- Videos are Public or Private. Every Public video can be forwarded; a member's becomes Public
+  once you approve it.
 - Back-end tests: `node --test backend/test/*.test.js` (no AWS account needed; the cover test also
   needs `ffmpeg`).

@@ -191,7 +191,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 	const [time, setTime] = useState(0);
 	const [duration, setDuration] = useState(video.Duration || 0);
 	const [burst, setBurst] = useState(0);
-	const canShare = video.Visibility !== "private";
+	const canShare = video.Visibility === "public" && !video.PendingApproval;
 	const canInteract = isSignedIn;
 	const channel = video.OwnerName || "My Vlog";
 
@@ -290,9 +290,13 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
 
 		if (!canShare) {
-			setNotice(video.CanManage
-				? "This video is private. Make it shareable or public first."
-				: "This video is private and can't be forwarded.");
+			if (video.PendingApproval) {
+				setNotice("You can forward this once it has been approved.");
+			} else {
+				setNotice(video.CanManage
+					? "This video is private. Make it public first."
+					: "This video is private and can't be forwarded.");
+			}
 			return;
 		}
 
@@ -363,7 +367,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 				<button type="button" onClick={share}>↗<span>Share</span></button>
 				{video.CanManage && (
 					<button type="button" onClick={() => openSheet("visibility")}>
-						{video.Visibility === "public" ? "🌍" : video.Visibility === "shareable" ? "🔗" : "🔒"}
+						{video.Visibility === "public" ? "🌍" : "🔒"}
 						<span>{video.Visibility}</span>
 					</button>
 				)}
