@@ -1,0 +1,44 @@
+# Builds and tests without touching AWS. No credentials are given to this job.
+name: Check
+
+on:
+  push:
+    branches:
+      - phase1-check
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Back-end tests and packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - working-directory: backend
+        run: npm test
+      # Turns serverless.yml into the CloudFormation template, without deploying it
+      - working-directory: backend
+        run: npx serverless package
+
+  frontend:
+    name: Front-end build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - working-directory: frontend
+        env:
+          CI: "false"
+          NODE_OPTIONS: --openssl-legacy-provider
+        run: npm run build
