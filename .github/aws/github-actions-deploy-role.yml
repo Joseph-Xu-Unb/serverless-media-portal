@@ -2,9 +2,10 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: IAM role assumed by GitHub Actions (OIDC) to deploy Serverless Media Portal
 
 Parameters:
-  GitHubRepo:
+  # GitHub OIDC subjects include the owner and repository IDs
+  GitHubSubjectPrefix:
     Type: String
-    Default: Joseph-Xu-Unb/serverless-media-portal
+    Default: repo:Joseph-Xu-Unb@253570248/serverless-media-portal@1501003003
   GitHubBranch:
     Type: String
     Default: master
@@ -25,7 +26,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/${GitHubBranch}
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/${GitHubBranch}
       Policies:
         - PolicyName: DeployServerlessMediaPortal
           PolicyDocument:
