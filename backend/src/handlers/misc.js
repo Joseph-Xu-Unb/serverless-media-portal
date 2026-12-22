@@ -1,4 +1,5 @@
-const makeThumbnail = require("../application/misc/thumbnail-generation/make-thumbnail");
+const finishConversion = require("../use-cases/videos/finish-conversion");
+const convertExistingVideos = require("../use-cases/videos/convert-existing-videos");
 const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideo = require("../application/videos/get-video");
@@ -73,9 +74,11 @@ module.exports.handshake = async () => {
 	return ResponseFactory.getSuccessResponse();
 };
 
-module.exports.thumbnailMaker = async event => {
-	await makeThumbnail(event);
+module.exports.onVideoConverted = async event => {
+	await finishConversion(event.detail);
 };
+
+module.exports.convertExistingVideos = async event => convertExistingVideos(event);
 
 module.exports.runAfterDeploy = async event => {
 	await runAfterDeploy();

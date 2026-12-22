@@ -5,7 +5,7 @@ const { getMedia } = require("../utility/media-links");
 const isValidUserHash = require("../utility/is-valid-user-hash");
 const { extractQueryStringParam, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
-const { getVisibility, canOpenByLink, toPublicVideo } = require("../utility/public-views");
+const { getVisibility, isReady, canOpenByLink, toPublicVideo } = require("../utility/public-views");
 
 // Everything in this file can be called without logging in
 
@@ -28,7 +28,7 @@ module.exports.listPublicVideos = async () => {
 		const all = await VideoDao.ListAllVideos();
 		const media = await getMedia();
 		const videos = all
-			.filter(x => getVisibility(x) === "public")
+			.filter(x => isReady(x) && getVisibility(x) === "public")
 			.map(x => toPublicVideo(x, media));
 
 		return ResponseFactory.getSuccessResponse({ videos });

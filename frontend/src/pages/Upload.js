@@ -1,19 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { Button, Col, Form, Row, Spinner } from "react-bootstrap";
-import { ThumbnailSelector } from "../components/ThumbnailSelector";
 import { authGet, authPost } from "../lib/auth-fetch";
 import { useToasts } from "react-toast-notifications";
 
 export default function Upload() {
 	const [tags, setTags] = useState([]);
-	const [videoDuration, setVideoDuration] = useState(0);
 	const [isStatusMessageVisible, setIsStatusMessageVisible] = useState(false);
 	const [statusMessage, setStatusMessage] = useState();
 
 	const [videoUploadInProgress, setVideoUploadInProgress] = useState(false);
 	const [videoHasBeenUploaded, setVideoHasBeenUploaded] = useState(false);
-	const [selectedVideoName, setSelectedVideoName] = useState();
-	const [selectedThumbnailName, setSelectedThumbnailName] = useState();
+	const [uploadKey, setUploadKey] = useState();
 	const { addToast } = useToasts();
 
 	useEffect(() => {
@@ -38,7 +35,7 @@ export default function Upload() {
 
 		const formUploadResult = await performFormUpload(formData);
 		if (formUploadResult.success) {
-			setStatusMessage("Form and video submission complete");
+			setStatusMessage("Saved. The video appears once it has been converted.");
 			addNotification("Form submission complete", "success");
 		}
 	};
@@ -52,12 +49,10 @@ export default function Upload() {
 
 	const performFormUpload = async formData => {
 		const data = {
-			VideoFileName: selectedVideoName,
+			uploadKey,
 			VideoDate: formData.date,
 			Title: formData.title,
 			Description: formData.description,
-			Duration: formData.duration,
-			ThumbnailName: selectedThumbnailName,
 			Tags: getSelectedTags(formData)
 		};
 
@@ -82,7 +77,6 @@ export default function Upload() {
 		const videoFile = e.target.files[0];
 
 		if (isFileValid(videoFile)) {
-			getAndSetVideoDuration(videoFile);
 			await uploadFile(videoFile);
 		}
 	};
@@ -91,82 +85,48 @@ export default function Upload() {
 		const fileSizeInMB = Math.floor(file.size / 1024 / 1024);
 		if (fileSizeInMB > 512) {
 			setStatusMessage("File exceeds 512MB limit");
-		} else if (!file.name.includes(".mp4")) {
-			setStatusMessage("Selected file is not an MP4");
+		} else if (!/\.(mp4|mov)$/i.test(file.name)) {
+			setStatusMessage("Please choose an .mp4 or .mov video");
 		} else {
 			return true;
 		}
+		setVideoUploadInProgress(false);
 	};
 
 	const uploadFile = async videoFile => {
-		setStatusMessage("Getting presigned URL");
-		const presignedUrl = await getPresignedUrl(videoFile.name);
+		setStatusMessage("Preparing upload");
+		const res = await authPost("http://localhost:3001/dev/createUpload", {
+			formData: { fileName: videoFile.name }
+		});
 
-		if (presignedUrl) {
+		if (res && res.success) {
 			setStatusMessage("Performing file upload");
-			if (await sendFileToPresignedUrl(presignedUrl, videoFile)) {
+			const body = new FormData();
+			Object.entries(res.form.fields).forEach(([key, value]) => body.append(key, value));
+			body.append("file", videoFile);
+			const upload = await fetch(res.form.url, { method: "POST", body });
+
+			if (upload.ok) {
 				setStatusMessage("Video uploaded");
-				setSelectedVideoName(videoFile.name);
-				setVideoUploadInProgress(false);
+				setUploadKey(res.uploadKey);
 				setVideoHasBeenUploaded(true);
 				addNotification("Video uploaded", "success");
+			} else {
+				setStatusMessage("Upload failed. Please try again.");
 			}
+		} else {
+			setStatusMessage((res && res.message) || "Upload failed. Please try again.");
 		}
 
 		setVideoUploadInProgress(false);
 	};
 
-	const getPresignedUrl = async fileName => {
-		const res = await authGet(`http://localhost:3001/dev/getPresignedUrlForVideoUpload?fileName=${fileName}`);
-
-		if (res && res.presignedUrl) {
-			return res.presignedUrl;
-		} else {
-			setStatusMessage("Error in getPresignedUrl()");
-			console.error(res);
-			return false;
-		}
-	};
-
-	const sendFileToPresignedUrl = async (presignedUrl, file) => {
-		const res = await fetch(presignedUrl, {
-			method: "PUT",
-			body: file,
-			headers: {
-				"Content-Type": "video/mp4"
-			}
-		});
-
-		if (res.status === 200) {
-			return true;
-		} else {
-			setStatusMessage("Error in performFileUpload()");
-			console.error(res);
-			return false;
-		}
-	};
-
-	const getAndSetVideoDuration = videoFile => {
-		const video = document.createElement("video");
-		video.preload = "metadata";
-
-		video.onloadedmetadata = function () {
-			window.URL.revokeObjectURL(video.src);
-			const duration = Math.floor(video.duration);
-			setVideoDuration(duration);
-		};
-
-		video.src = URL.createObjectURL(videoFile);
-	};
-
 	const clearForm = () => {
-		setVideoDuration(0);
 		setIsStatusMessageVisible(false);
 		setStatusMessage();
 		setVideoUploadInProgress(false);
 		setVideoHasBeenUploaded(false);
-		setSelectedVideoName();
-		setSelectedThumbnailName();
+		setUploadKey();
 		document.getElementById("upload-form").reset();
 	};
 
@@ -210,19 +170,6 @@ export default function Upload() {
 					</Form.Row>
 
 					<Form.Row>
-						<Form.Label column lg={3}>Duration:</Form.Label>
-						<Col>
-							<Form.Control
-								name="duration"
-								type="text"
-								value={videoDuration}
-								readOnly
-								required
-							/>
-						</Col>
-					</Form.Row>
-
-					<Form.Row>
 						<Form.Label column lg={3}>Description:</Form.Label>
 						<Col>
 							<Form.Control
@@ -235,23 +182,19 @@ export default function Upload() {
 					</Form.Row>
 
 					<Form.Row>
-						<Form.Label column lg={3} className="text-nowrap">Select {videoHasBeenUploaded ? "thumbnail" : "video"}:</Form.Label>
+						<Form.Label column lg={3} className="text-nowrap">Select video:</Form.Label>
 						<Col>
 							{videoUploadInProgress ? (
 								<Spinner animation="grow" size="sm" />
 							) : videoHasBeenUploaded ? (
-								<ThumbnailSelector
-									videoName={selectedVideoName}
-									onThumbnailSelected={setSelectedThumbnailName}
-								/>
+								<div className="pt-2">Uploaded ✓</div>
 							) : (
 								<Form.Control
 									name="file"
 									id="file-input"
 									type="file"
-									placeholder="Normal text"
 									style={{ paddingTop: "0.5em" }}
-									accept=".mp4"
+									accept=".mp4,.mov,video/mp4,video/quicktime"
 									onChange={async e => await onVideoSelection(e)}
 									required
 								/>

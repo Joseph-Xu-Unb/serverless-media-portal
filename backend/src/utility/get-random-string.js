@@ -1,18 +1,9 @@
-module.exports = length => {
-	return randomString(length);
-};
+const crypto = require("crypto");
 
-/**
- * Adapted from:
- * https://stackoverflow.com/questions/10726909/random-alpha-numeric-string-in-javascript
- */
-const randomString = len => {
-	const chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	let result = "";
+const CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-	for (let i = len; i > 0; --i) {
-		result += chars[Math.floor(Math.random() * chars.length)];
-	}
-
-	return result;
-};
+// Video IDs are what protects shareable links, so they must not be guessable
+module.exports = length => Array.from(
+	{ length },
+	() => CHARACTERS[crypto.randomInt(CHARACTERS.length)]
+).join("");

@@ -8,23 +8,5 @@ module.exports = async videoHash => {
 		throw new Error(`No video with hash ${videoHash} found`);
 	}
 
-	await deleteVideo(
-		videoHash,
-		video.VideoFileName,
-		generateThumbnailNames(video.VideoFileName)
-	);
-};
-
-const generateThumbnailNames = videoFileName => {
-	return [
-		`${stripExtensionFromName(videoFileName)}-0.jpg`,
-		`${stripExtensionFromName(videoFileName)}-1.jpg`,
-		`${stripExtensionFromName(videoFileName)}-2.jpg`
-	];
-};
-
-const stripExtensionFromName = name => {
-	const arr = name.split(".");
-
-	return arr.slice(0, arr.length - 1);
+	await deleteVideo(video);
 };

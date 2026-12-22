@@ -15,7 +15,10 @@ const getVisibility = video => {
 	return video.Tags && video.Tags.includes("Public") ? "public" : "private";
 };
 
-const canOpenByLink = video => getVisibility(video) !== "private";
+// Videos uploaded before conversion existed have no status
+const isReady = video => !video.Status || video.Status === "ready";
+
+const canOpenByLink = video => isReady(video) && getVisibility(video) !== "private";
 
 // A UserHash is the login credential, so it must never be sent to other viewers
 const toCommentViews = (comments, user) => (comments || []).map(({ UserHash, ...comment }) => ({
@@ -36,7 +39,7 @@ const toLinks = (video, media) => ({
 });
 
 const toVideoView = (video, user, media) => {
-	const { Likes, ...rest } = video;
+	const { Likes, SourceKey, OriginalFileName, ConvertRequestedOn, ...rest } = video;
 
 	return {
 		...rest,
@@ -63,6 +66,6 @@ const toPublicVideo = (video, media) => ({
 });
 
 module.exports = {
-	SELF_REGISTERED_TAGS, VISIBILITIES, getVisibility, canOpenByLink,
+	SELF_REGISTERED_TAGS, VISIBILITIES, getVisibility, isReady, canOpenByLink,
 	toCommentViews, toCounts, toVideoView, toPublicVideo
 };

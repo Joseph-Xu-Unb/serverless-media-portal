@@ -1,16 +1,17 @@
 const VideoDao = require("../../persistence/daos/VideoDao");
 const S3 = require("../../persistence/storage/S3");
 
-module.exports = async (videoHash, videoFileName, thumbnailNames) => {
+const coverNames = fileName => [0, 1, 2].map(x => `${fileName.replace(/\.mp4$/, "")}-${x}.jpg`);
+
+module.exports = async video => {
 	const s3 = new S3();
+	const videoFiles = [video.VideoFileName, video.OriginalFileName].filter(Boolean);
+	const images = new Set([video.ThumbnailName, ...videoFiles.flatMap(coverNames)]);
 
-	const deleteVideoTableRowPromise = VideoDao.DeleteVideo(videoHash);
-	const deleteVideoFilePromise = s3.DeleteVideo(videoFileName);
-	const deleteThumbnailPromises = thumbnailNames.map(x => s3.DeleteThumbnail(x));
-
+	await VideoDao.DeleteVideo(video.VideoHash);
 	await Promise.allSettled([
-		deleteVideoTableRowPromise,
-		deleteVideoFilePromise,
-		...deleteThumbnailPromises
+		...videoFiles.map(x => s3.Delete(process.env.videoBucketName, x)),
+		...[...images].map(x => s3.Delete(process.env.imageBucketName, x)),
+		...(video.SourceKey ? [s3.Delete(process.env.uploadBucketName, video.SourceKey)] : [])
 	]);
 };

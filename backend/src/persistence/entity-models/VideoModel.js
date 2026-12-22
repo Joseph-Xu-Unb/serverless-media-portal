@@ -1,5 +1,7 @@
 const getRandomString = require("../../utility/get-random-string");
 
+const OPTIONAL_FIELDS = ["Visibility", "Status", "SourceKey", "OriginalFileName", "ConvertRequestedOn"];
+
 module.exports = class VideoModel {
 	constructor(data) {
 		if (!data) {
@@ -42,7 +44,8 @@ module.exports = class VideoModel {
 			throw new Error("Optional description cannot exceed 5000 chars");
 		}
 
-		if (!data.Duration) {
+		// Not known until a video has been converted
+		if (!data.Duration && data.Status !== "processing" && data.Status !== "failed") {
 			throw new Error("VideoModel must have a duration");
 		}
 
@@ -61,15 +64,17 @@ module.exports = class VideoModel {
 		this.Description = data.Description || "";
 		this.VideoDate = data.VideoDate;
 		this.Title = data.Title;
-		this.Duration = data.Duration;
+		this.Duration = data.Duration || 0;
 		this.Tags = data.Tags;
 		this.VideoFileName = data.VideoFileName;
 		this.ThumbnailName = data.ThumbnailName;
 		this.Comments = data.Comments;
 		// Every save rebuilds the record, so these must be copied or they are lost
 		this.Likes = data.Likes || [];
-		if (data.Visibility) {
-			this.Visibility = data.Visibility;
+		for (const field of OPTIONAL_FIELDS) {
+			if (data[field] !== undefined) {
+				this[field] = data[field];
+			}
 		}
 	}
 };

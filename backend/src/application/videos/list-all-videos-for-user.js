@@ -1,9 +1,9 @@
 const VideoDao = require("../../persistence/daos/VideoDao");
-const { getVisibility } = require("../../utility/public-views");
+const { getVisibility, isReady } = require("../../utility/public-views");
 
 module.exports = async user => {
 	const allVideos = await VideoDao.ListAllVideos();
-	const videosWithTargetTags = filterVideosByTag(allVideos, user.Tags);
+	const videosWithTargetTags = filterVideosByTag(allVideos.filter(isReady), user.Tags);
 
 	return videosWithTargetTags;
 };

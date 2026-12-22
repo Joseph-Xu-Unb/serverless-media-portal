@@ -6,8 +6,7 @@ const listRandomVideos = require("../use-cases/videos/list-random-videos");
 const { extractQueryStringParam, getUserFromEvent, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const { getMedia } = require("../utility/media-links");
-const getUploadCovers = require("../use-cases/videos/get-upload-covers");
-const getVideoUploadUrl = require("../application/videos/get-video-upload-url");
+const createUpload = require("../use-cases/videos/create-upload");
 const addVideo = require("../use-cases/videos/add-video");
 const { toVideoView, toCommentViews, toCounts } = require("../utility/public-views");
 const toggleLike = require("../use-cases/videos/toggle-like");
@@ -88,22 +87,22 @@ module.exports.deleteVideo = async event => {
 	}
 };
 
-module.exports.getPresignedUrlForVideoUpload = async event => {
+module.exports.createUpload = async event => {
 	try {
-		const presignedUrl = await getVideoUploadUrl(extractQueryStringParam(event, "fileName"));
+		const { formData } = JSON.parse(event.body);
 
-		return ResponseFactory.getSuccessResponse({ presignedUrl });
+		return ResponseFactory.getSuccessResponse(await createUpload(formData));
 	} catch (e) {
-		return handleErrors("Error in getPresignedUrlForVideoUpload", e);
+		return handleErrors("Error in createUpload", e);
 	}
 };
 
 module.exports.addVideo = async event => {
 	try {
-		const body = JSON.parse(event.body);
-		await addVideo(body.formData);
+		const { formData } = JSON.parse(event.body);
+		const VideoHash = await addVideo(formData);
 
-		return ResponseFactory.getSuccessResponse();
+		return ResponseFactory.getSuccessResponse({ VideoHash });
 	} catch (e) {
 		return handleErrors("Error in addVideo", e);
 	}
@@ -168,15 +167,5 @@ module.exports.setVisibility = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in setVisibility", e);
-	}
-};
-
-module.exports.getUploadCovers = async event => {
-	try {
-		const covers = await getUploadCovers(extractQueryStringParam(event, "videoName"), await getMedia());
-
-		return ResponseFactory.getSuccessResponse({ covers });
-	} catch (e) {
-		return handleErrors("Error in getUploadCovers", e);
 	}
 };

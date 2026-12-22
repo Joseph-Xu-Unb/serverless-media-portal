@@ -1,8 +1,8 @@
-const { getVisibility } = require("../../utility/public-views");
+const { getVisibility, isReady } = require("../../utility/public-views");
 
 module.exports = async (video, user) => {
 	const isUserAnAdmin = user.Tags.includes("Admin");
 	const isUserAuthorized = video.Tags.some(x => user.Tags.includes(x));
 
-	return isUserAnAdmin || isUserAuthorized || getVisibility(video) === "public";
+	return isUserAnAdmin || (isReady(video) && (isUserAuthorized || getVisibility(video) === "public"));
 };

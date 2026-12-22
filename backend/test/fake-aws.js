@@ -18,7 +18,10 @@ Object.assign(process.env, {
 	imageCloudfrontDomain: "i.example.net",
 	cloudfrontKeyPairId: "KTEST",
 	cloudfrontPrivateKeyParameter: "/test/key",
-	frontendUrl: "https://app.example.net"
+	frontendUrl: "https://app.example.net",
+	uploadBucketName: "upload-bucket",
+	mediaConvertRoleArn: "arn:aws:iam::1:role/convert",
+	mediaConvertTag: "test-stage"
 });
 
 const KEYS = { users: "UserHash", videos: "VideoHash", tags: "TagName" };
@@ -90,9 +93,18 @@ class S3 {
 		});
 	}
 
-	getSignedUrlPromise(operation, params) {
-		state.calls.push([operation, params]);
-		return Promise.resolve(`https://s3.example.net/${params.Key}`);
+	createPresignedPost(params, callback) {
+		state.calls.push(["createPresignedPost", params]);
+		callback(null, { url: `https://${params.Bucket}.s3.example.net`, fields: { ...params.Fields } });
+	}
+}
+
+class MediaConvert {
+	createJob(params) {
+		return done(() => {
+			state.calls.push(["createJob", params]);
+			return {};
+		});
 	}
 }
 
@@ -102,7 +114,7 @@ class SSM {
 	}
 }
 
-const sdk = { DynamoDB, S3, SSM };
+const sdk = { DynamoDB, S3, SSM, MediaConvert };
 const load = Module._load;
 Module._load = function (request, ...rest) {
 	return request === "aws-sdk" ? sdk : load.call(this, request, ...rest);

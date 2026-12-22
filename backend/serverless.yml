@@ -31,6 +31,9 @@ provider:
     # Define environment variables so we can access the information in our Lambdas (e.g. process.env.imageBucketName)
     imageBucketName: !Ref ImageBucket 
     videoBucketName: !Ref VideoBucket
+    uploadBucketName: !Ref UploadBucket
+    mediaConvertRoleArn: !GetAtt MediaConvertRole.Arn
+    mediaConvertTag: ${self:service}-${self:provider.stage}
     videoTableName: !Join [ "", [ "smp_Videos-", '${self:custom.options.stage}']]
     userTableName: !Join [ "", [ "smp_Users-", '${self:custom.options.stage}']]
     tagTableName: !Join [ "", [ "smp_Tags-", '${self:custom.options.stage}']]
@@ -64,6 +67,22 @@ provider:
       Resource: 
         - Fn::Join: [ "", [ !GetAtt ImageBucket.Arn, "/*" ]]
         - Fn::Join: [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+    - Effect: "Allow"
+      Action:
+       - s3:GetObject
+       - s3:PutObject
+       - s3:DeleteObject
+      Resource:
+        - Fn::Join: [ "", [ !GetAtt UploadBucket.Arn, "/*" ]]
+    - Effect: "Allow"
+      Action:
+       - mediaconvert:CreateJob
+      Resource: "*"
+    - Effect: "Allow"
+      Action:
+       - iam:PassRole
+      Resource:
+        - !GetAtt MediaConvertRole.Arn
     - Effect: "Allow"
       Action:
        - ssm:GetParameter
@@ -118,6 +137,51 @@ resources:
                 - "*"
               AllowedHeaders:
                 - "*"
+    # Raw files from phones. Only converted copies are ever shown, and these are cleared after a week.
+    UploadBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+        LifecycleConfiguration:
+          Rules:
+            - Status: Enabled
+              ExpirationInDays: 7
+        CorsConfiguration:
+          CorsRules:
+            - AllowedMethods:
+                - POST
+              AllowedOrigins:
+                - "*"
+              AllowedHeaders:
+                - "*"
+    MediaConvertRole:
+      Type: AWS::IAM::Role
+      Properties:
+        AssumeRolePolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: mediaconvert.amazonaws.com
+              Action: sts:AssumeRole
+        Policies:
+          - PolicyName: read-uploads-write-videos
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource:
+                    - !Join [ "", [ !GetAtt UploadBucket.Arn, "/*" ]]
+                    - !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+                - Effect: Allow
+                  Action: s3:PutObject
+                  Resource:
+                    - !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
     VideoTable:
       Type: AWS::DynamoDB::Table
       Properties:
@@ -335,13 +399,13 @@ functions:
           authorizer:
             name: authorizeAdmin
             resultTtlInSeconds: 0
-  getPresignedUrlForVideoUpload:
-    handler: src/handlers/videos.getPresignedUrlForVideoUpload
-    description: Generates a pre-signed URL allowing upload of .mp4 files to S3.
+  createUpload:
+    handler: src/handlers/videos.createUpload
+    description: Gives the browser a form for uploading a video to S3
     events:
       - http:
-          path: /getPresignedUrlForVideoUpload
-          method: get
+          path: /createUpload
+          method: post
           cors: true
           authorizer:
             name: authorizeAdmin
@@ -478,16 +542,6 @@ functions:
           authorizer:
             name: authorizeAdmin
             resultTtlInSeconds: 0
-  getUploadCovers:
-    handler: src/handlers/videos.getUploadCovers
-    events:
-      - http:
-          path: /getUploadCovers
-          method: get
-          cors: true
-          authorizer:
-            name: authorizeAdmin
-            resultTtlInSeconds: 0
   getSharedVideo:
     handler: src/handlers/public.getSharedVideo
     events:
@@ -559,21 +613,31 @@ functions:
           authorizer:
             name: authorizeUser
             resultTtlInSeconds: 0
-  thumbnailMaker:
-    handler: src/handlers/misc.thumbnailMaker
+  onVideoConverted:
+    handler: src/handlers/misc.onVideoConverted
+    description: Makes the covers and publishes a video once MediaConvert has finished
     memorySize: 3008
-    timeout: 60
-    maximumEventAge: 60
-    maximumRetryAttempts: 0
-    events:
-      - s3:
-          bucket: !Ref VideoBucket
-          event: s3:ObjectCreated:*
-          rules:
-            - suffix: .mp4
-          existing: true
+    timeout: 300
     layers:
       - ${self:custom.options.ffmpegLayerArn}
+    events:
+      - eventBridge:
+          pattern:
+            source:
+              - aws.mediaconvert
+            detail-type:
+              - MediaConvert Job State Change
+            detail:
+              status:
+                - COMPLETE
+                - ERROR
+              userMetadata:
+                app:
+                  - ${self:service}-${self:provider.stage}
+  convertExistingVideos:
+    handler: src/handlers/misc.convertExistingVideos
+    description: Run by hand once to convert videos uploaded earlier
+    timeout: 300
   runAfterDeploy:
     handler: src/handlers/misc.runAfterDeploy
   shareVideo:

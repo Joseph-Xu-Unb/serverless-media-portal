@@ -1,112 +1,58 @@
-/* eslint-disable no-restricted-syntax */
-/* eslint-disable no-await-in-loop */
 const fs = require("fs");
+const path = require("path");
 const { spawnSync } = require("child_process");
-const doesFileExist = require("./does-file-exist");
-const generateTmpFilePath = require("./generate-tmp-file-path");
 const S3 = require("../../../persistence/storage/S3");
 
-const ffprobePath = "/opt/bin/ffprobe";
-const ffmpegPath = "/opt/bin/ffmpeg";
+// Where the Lambda layer puts them
+const ffmpegPath = () => process.env.ffmpegPath || "/opt/bin/ffmpeg";
+const ffprobePath = () => process.env.ffprobePath || "/opt/bin/ffprobe";
 
-module.exports = async (tmpVideoPath, numberOfThumbnails, videoFileName) => {
-	const randomTimes = generateRandomTimes(tmpVideoPath, numberOfThumbnails);
+// Start, middle and end, so there is a real choice of cover
+const POSITIONS = [0.1, 0.5, 0.9];
 
-	for (const [index, randomTime] of Object.entries(randomTimes)) {
-		const tmpThumbnailPath = await createImageFromVideo(tmpVideoPath, randomTime);
-
-		if (doesFileExist(tmpThumbnailPath)) {
-			const nameOfImageToCreate = generateNameOfImageToUpload(videoFileName, index);
-			await uploadFileToS3(tmpThumbnailPath, nameOfImageToCreate);
-		}
-	}
-};
-
-const generateRandomTimes = (tmpVideoPath, numberOfTimesToGenerate) => {
-	const timesInSeconds = [];
-	const videoDuration = getVideoDuration(tmpVideoPath);
-
-	for (let x = 0; x < numberOfTimesToGenerate; x += 1) {
-		const randomNum = getRandomNumberNotInExistingList(timesInSeconds, videoDuration);
-
-		if (randomNum >= 0) {
-			timesInSeconds.push(randomNum);
-		}
-	}
-
-	return timesInSeconds;
-};
-
-const getRandomNumberNotInExistingList = (existingList, maxValueOfNumber) => {
-	for (let attemptNumber = 0; attemptNumber < 3; attemptNumber += 1) {
-		const randomNum = getRandomNumber(maxValueOfNumber);
-
-		if (!existingList.includes(randomNum)) {
-			return randomNum;
-		}
-	}
-
-	return -1;
-};
-
-const getRandomNumber = upperLimit => {
-	return Math.floor(Math.random() * upperLimit);
-};
-
-const getVideoDuration = tmpVideoPath => {
-	const ffprobe = spawnSync(ffprobePath, [
-		"-v",
-		"error",
-		"-show_entries",
-		"format=duration",
-		"-of",
-		"default=nw=1:nk=1",
-		tmpVideoPath
+const getDuration = videoPath => {
+	const res = spawnSync(ffprobePath(), [
+		"-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", videoPath
 	]);
 
-	return Math.floor(ffprobe.stdout.toString());
+	return Number(String(res.stdout || "").trim()) || 0;
 };
 
-const createImageFromVideo = (tmpVideoPath, targetSecond) => {
-	const tmpThumbnailPath = generateThumbnailPath(targetSecond);
-	const ffmpegParams = createFfmpegParams(tmpVideoPath, tmpThumbnailPath, targetSecond);
-	spawnSync(ffmpegPath, ffmpegParams);
+const extractFrame = (videoPath, imagePath, second) => {
+	spawnSync(ffmpegPath(), [
+		"-y",
+		"-ss", second.toFixed(2),
+		"-i", videoPath,
+		// Full size, keeping the video's shape (upright videos get upright covers)
+		"-vf", "scale='min(720,iw)':-2",
+		"-frames:v", "1",
+		"-q:v", "4",
+		imagePath
+	]);
 
-	return tmpThumbnailPath;
+	return fs.existsSync(imagePath) && fs.statSync(imagePath).size > 0;
 };
 
-const generateThumbnailPath = targetSecond => {
-	const tmpThumbnailPathTemplate = "/tmp/thumbnail-{HASH}-{num}.jpg";
-	const uniqueThumbnailPath = generateTmpFilePath(tmpThumbnailPathTemplate);
-	const thumbnailPathWithNumber = uniqueThumbnailPath.replace("{num}", targetSecond);
-
-	return thumbnailPathWithNumber;
-};
-
-const createFfmpegParams = (tmpVideoPath, tmpThumbnailPath, targetSecond) => {
-	return [
-		"-ss", targetSecond,
-		"-i", tmpVideoPath,
-		"-vf", "thumbnail,scale=-1:140", // preserve aspect ratio whilst forcing the height to be 140px
-		"-vframes", 1,
-		tmpThumbnailPath
-	];
-};
-
-const generateNameOfImageToUpload = (videoFileName, i) => {
-	const strippedExtension = videoFileName.replace(".mp4", "");
-	return `${strippedExtension}-${i}.jpg`;
-};
-
-const uploadFileToS3 = async (tmpThumbnailPath, nameOfImageToCreate) => {
-	const contents = fs.createReadStream(tmpThumbnailPath);
-	const uploadParams = {
-		Bucket: process.env.imageBucketName,
-		Key: nameOfImageToCreate,
-		Body: contents,
-		ContentType: "image/jpeg"
-	};
-
+// Writes <baseName>-0.jpg to -2.jpg into the image bucket and returns the names written
+module.exports = async (videoPath, baseName) => {
+	const duration = getDuration(videoPath);
 	const s3 = new S3().GetSdk();
-	await s3.putObject(uploadParams).promise();
+	const names = [];
+
+	for (const [index, position] of POSITIONS.entries()) {
+		const imagePath = path.join(path.dirname(videoPath), `cover-${index}.jpg`);
+
+		if (extractFrame(videoPath, imagePath, duration * position)) {
+			const name = `${baseName}-${index}.jpg`;
+			await s3.putObject({
+				Bucket: process.env.imageBucketName,
+				Key: name,
+				Body: fs.readFileSync(imagePath),
+				ContentType: "image/jpeg"
+			}).promise();
+			names.push(name);
+		}
+	}
+
+	return names;
 };
