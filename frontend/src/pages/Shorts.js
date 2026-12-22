@@ -1,41 +1,58 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 import SpinnerCentered from "../components/SpinnerCentered";
 import { authGet, authPost } from "../lib/auth-fetch";
 import isUserAdmin from "../lib/is-user-admin";
 import { CommentSheet, VisibilitySheet } from "../components/ShortsSheets";
 import { getSavedHashFromLocalStorage } from "../lib/local-storage";
+import loadProfile from "../lib/load-profile";
 
 const base = process.env.PUBLIC_URL || "";
 const isWeChat = () => /micromessenger/i.test(navigator.userAgent);
 
 // Signed-in users swipe through everything they may see; visitors only public videos.
-// A shareable video opened from a link is put at the front.
-const loadFeed = async videoHash => {
+// Opened from a profile, the feed is that person's videos.
+// A video opened from a link that isn't in the list is put at the front.
+const loadFeed = async (videoHash, profileId) => {
 	let videos = null;
+	let isSignedIn = false;
 
-	if (getSavedHashFromLocalStorage()) {
-		const res = await authGet("http://localhost:3001/dev/listAllVideosForUser");
-		if (res && res.success) {
-			videos = res.videos;
+	if (profileId) {
+		const data = await loadProfile(profileId);
+		if (data) {
+			// Ones still converting can't be played yet
+			videos = data.videos.filter(x => x.VideoUrl);
+			isSignedIn = data.isSignedIn;
 		}
 	}
 
-	const isSignedIn = videos !== null;
+	if (videos === null && getSavedHashFromLocalStorage()) {
+		const res = await authGet("http://localhost:3001/dev/listAllVideosForUser");
+		if (res && res.success) {
+			videos = res.videos;
+			isSignedIn = true;
+		}
+	}
 
-	if (!isSignedIn) {
+	if (videos === null) {
 		const res = await authGet("http://localhost:3001/dev/listPublicVideos");
 		videos = (res && res.videos) || [];
 	}
 
-	videos = [...videos].sort((a, b) => (a.VideoDate < b.VideoDate ? 1 : -1));
+	if (!profileId) {
+		videos = [...videos].sort((a, b) => (a.VideoDate < b.VideoDate ? 1 : -1));
+	}
 
 	if (!videos.some(x => x.VideoHash === videoHash)) {
-		const res = await authGet(`http://localhost:3001/dev/getSharedVideo?videoHash=${videoHash}`);
+		let res = isSignedIn
+			? await authGet(`http://localhost:3001/dev/getVideo?videoHash=${videoHash}`)
+			: null;
+		if (!res || !res.success || !res.video.VideoUrl) {
+			res = await authGet(`http://localhost:3001/dev/getSharedVideo?videoHash=${videoHash}`);
+		}
 		if (res && res.success) {
-			// Not one of this user's videos, so they can watch but not like or comment
-			videos.unshift({ ...res.video, isLinkOnly: true });
+			videos = [res.video, ...videos];
 		}
 	}
 
@@ -44,6 +61,7 @@ const loadFeed = async videoHash => {
 
 export default function Shorts() {
 	const { videoHash } = useParams();
+	const [searchParams] = useSearchParams();
 	const [feed, setFeed] = useState(null);
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [isMuted, setIsMuted] = useState(true);
@@ -57,7 +75,7 @@ export default function Shorts() {
 	}));
 
 	useEffect(() => {
-		loadFeed(videoHash).then(async result => {
+		loadFeed(videoHash, searchParams.get("user")).then(async result => {
 			setActiveIndex(Math.max(result.start, 0));
 			setFeed(result);
 			if (result.isSignedIn) {
@@ -94,7 +112,7 @@ export default function Shorts() {
 	useEffect(() => {
 		const video = feed && feed.start >= 0 && feed.videos[activeIndex];
 		if (video) {
-			window.history.replaceState(window.history.state, "", `${base}/v/${video.VideoHash}`);
+			window.history.replaceState(window.history.state, "", `${base}/v/${video.VideoHash}${window.location.search}`);
 			document.title = video.Title;
 		}
 	}, [feed, activeIndex]);
@@ -164,8 +182,8 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 	const [notice, setNotice] = useState("");
 	const hasCountedView = useRef(false);
 	const canShare = video.Visibility !== "private";
-	const canInteract = isSignedIn && !video.isLinkOnly;
-	const channel = video.Channel || "My Vlog";
+	const canInteract = isSignedIn;
+	const channel = video.OwnerName || "My Vlog";
 
 	useEffect(() => {
 		const el = player.current;
@@ -208,9 +226,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 		}
 	};
 
-	const needAccount = () => setNotice(isSignedIn
-		? "Only members with access can like or comment."
-		: "Log in or sign up (top left) to like and comment.");
+	const needAccount = () => setNotice("Log in or sign up (top left) to like and comment.");
 
 	const like = async () => {
 		if (!canInteract) {
@@ -290,7 +306,10 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 			)}
 			{isActive && isPaused && <PlayButton type="button" onClick={togglePlay} aria-label="Play">▶</PlayButton>}
 			<Actions>
-				<Avatar title={channel}>{channel.charAt(0).toUpperCase()}</Avatar>
+				<Avatar as={video.OwnerId ? "a" : "div"} title={channel}
+					href={video.OwnerId ? `${base}/u/${video.OwnerId}` : undefined} aria-label={`${channel}'s profile`}>
+					{video.OwnerPhotoUrl ? <img src={video.OwnerPhotoUrl} alt="" /> : channel.charAt(0).toUpperCase()}
+				</Avatar>
 				<button type="button" onClick={like} aria-pressed={Boolean(video.HasLiked)} aria-label="Like">
 					<Heart liked={video.HasLiked}>♥</Heart><span>{video.LikeCount || 0}</span>
 				</button>
@@ -402,6 +421,9 @@ const Avatar = styled.div`
 	justify-content: center;
 	font-size: 1.2rem;
 	font-weight: 700;
+	overflow: hidden;
+
+	img { width: 100%; height: 100%; object-fit: cover; }
 `;
 
 const Heart = styled.i`

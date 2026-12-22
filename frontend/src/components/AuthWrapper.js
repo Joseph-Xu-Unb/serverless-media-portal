@@ -38,9 +38,9 @@ export function AuthWrapper(props) {
 		}
 	};
 
-	// Open to visitors: shared videos, the terms and email confirmation.
+	// Open to visitors: shared videos, profiles, the terms and email confirmation.
 	// The API still only gives visitors public videos.
-	const isOpenPage = ["/v/", "/terms", "/verify"].some(path =>
+	const isOpenPage = ["/v/", "/u/", "/terms", "/verify"].some(path =>
 		window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}${path}`));
 
 	return (

@@ -81,6 +81,9 @@ export default function Layout(props) {
 					<Link to="/post" className="list-group-item list-group-item-action bg-dark">
 						+ Post a video
 					</Link>
+					<Link to="/u/me" className="list-group-item list-group-item-action bg-dark">
+						My profile
+					</Link>
 					{restrictedLinks.map(x => x)}
 				</div>
 			</div>

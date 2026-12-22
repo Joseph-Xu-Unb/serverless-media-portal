@@ -1,4 +1,5 @@
 const registerUser = require("../use-cases/users/register-user");
+const getProfile = require("../use-cases/users/get-profile");
 const verifyEmail = require("../use-cases/users/verify-email");
 const loadOwners = require("../utility/owners");
 const { consume, HOUR } = require("../utility/rate-limit");
@@ -99,5 +100,15 @@ module.exports.verifyEmail = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in verifyEmail", e);
+	}
+};
+
+module.exports.getPublicProfile = async event => {
+	try {
+		const userId = extractQueryStringParam(event, "userId");
+
+		return ResponseFactory.getSuccessResponse(await getProfile(userId, undefined, await getMedia()));
+	} catch (e) {
+		return handleErrors("Error in getPublicProfile", e);
 	}
 };

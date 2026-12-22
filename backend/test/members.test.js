@@ -204,3 +204,28 @@ test("only the owner chooses a cover, from the three frames", async () => {
 	assert.strictEqual((await choose(ann, 2)).success, true);
 	assert.strictEqual(stored("ann00000000").ThumbnailName, "ann00000000-2.jpg");
 });
+
+test("a profile shows each viewer only what they may watch", async () => {
+	const { ann, bob } = setup();
+	addVideo({ VideoHash: "pub00000000", OwnerId: "ann", Visibility: "public" });
+	addVideo({ VideoHash: "prv00000000", OwnerId: "ann", Visibility: "private" });
+	addVideo({ VideoHash: "new00000000", OwnerId: "ann", Visibility: "public", Status: "processing", Duration: 0 });
+	const ids = res => res.videos.map(x => x.VideoHash).sort();
+
+	assert.deepStrictEqual(ids(body(await open.getPublicProfile(event({ query: { userId: "ann" } })))), ["pub00000000"]);
+	assert.deepStrictEqual(ids(await call(users.getProfile, bob, null, { userId: "ann" })), ["pub00000000"]);
+	assert.deepStrictEqual(ids(await call(users.getProfile, ann, null, {})), ["new00000000", "prv00000000", "pub00000000"]);
+	const raw = (await open.getPublicProfile(event({ query: { userId: "ann" } }))).body;
+	assert.strictEqual(raw.includes("yGsdhh0"), false);
+});
+
+test("a profile photo must be the member's own upload", async () => {
+	const { ann } = setup();
+	fake.state.objects["image-bucket/avatars/bob-abcdefgh.jpg"] = { size: 1 };
+
+	assert.strictEqual((await call(users.updateProfile, ann, { PhotoKey: "avatars/bob-abcdefgh.jpg" })).success, false);
+	const upload = await call(users.createPhotoUpload, ann, { ContentType: "image/jpeg" });
+	fake.state.objects[`image-bucket/${upload.photoKey}`] = { size: 1 };
+	assert.strictEqual((await call(users.updateProfile, ann, { PhotoKey: upload.photoKey, Bio: "Hi" })).success, true);
+	assert.strictEqual(fake.table("users").get(ann.UserHash).Bio, "Hi");
+});

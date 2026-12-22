@@ -7,6 +7,7 @@ import Watch from "./pages/Watch";
 import { createBrowserHistory } from "history";
 import { AuthWrapper } from "./components/AuthWrapper";
 import Post from "./pages/Post";
+import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Blog from "./pages/Blog";
 import Shorts from "./pages/Shorts";
@@ -29,6 +30,7 @@ export default function App() {
 						<Route path="/v/:videoHash" element={<Shorts />} />
 						<Route path="/terms" element={<Terms />} />
 						<Route path="/post" element={<Post />} />
+						<Route path="/u/:userId" element={<Profile />} />
 						<Route path="/verify" element={<VerifyEmail />} />
 						<Route path="/*" element={
 							<Layout>

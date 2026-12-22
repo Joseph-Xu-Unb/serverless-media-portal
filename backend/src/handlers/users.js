@@ -8,6 +8,8 @@ const upgradeLogin = require("../use-cases/users/upgrade-login");
 const setUserStatus = require("../use-cases/users/set-user-status");
 const verifyEmail = require("../use-cases/users/verify-email");
 const getMe = require("../use-cases/users/get-me");
+const getProfile = require("../use-cases/users/get-profile");
+const updateProfile = require("../use-cases/users/update-profile");
 const { getMedia } = require("../utility/media-links");
 const { getUserFromEvent } = require("../utility/request-helpers");
 
@@ -92,5 +94,37 @@ module.exports.getMe = async event => {
 		return ResponseFactory.getSuccessResponse({ me });
 	} catch (e) {
 		return handleErrors("Error in getMe", e);
+	}
+};
+
+module.exports.getProfile = async event => {
+	try {
+		const user = getUserFromEvent(event);
+		const userId = extractQueryStringParam(event, "userId") || user.UserId;
+
+		return ResponseFactory.getSuccessResponse(await getProfile(userId, user, await getMedia()));
+	} catch (e) {
+		return handleErrors("Error in getProfile", e);
+	}
+};
+
+module.exports.createPhotoUpload = async event => {
+	try {
+		const { ContentType } = JSON.parse(event.body);
+		const upload = await updateProfile.createPhotoUpload(ContentType, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse(upload);
+	} catch (e) {
+		return handleErrors("Error in createPhotoUpload", e);
+	}
+};
+
+module.exports.updateProfile = async event => {
+	try {
+		await updateProfile.save(JSON.parse(event.body), getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in updateProfile", e);
 	}
 };

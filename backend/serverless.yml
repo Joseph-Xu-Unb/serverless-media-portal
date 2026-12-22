@@ -695,6 +695,49 @@ functions:
             type: request
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  getProfile:
+    handler: src/handlers/users.getProfile
+    events:
+      - http:
+          path: /getProfile
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  getPublicProfile:
+    handler: src/handlers/public.getPublicProfile
+    events:
+      - http:
+          path: /getPublicProfile
+          method: get
+          cors: true
+  createPhotoUpload:
+    handler: src/handlers/users.createPhotoUpload
+    events:
+      - http:
+          path: /createPhotoUpload
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  updateProfile:
+    handler: src/handlers/users.updateProfile
+    events:
+      - http:
+          path: /updateProfile
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
   getSharedVideo:
     handler: src/handlers/public.getSharedVideo
     events:
