@@ -2,12 +2,12 @@ const UserDao = require("../../persistence/daos/UserDao");
 const UserModel = require("../../persistence/entity-models/UserModel");
 const { SELF_REGISTERED_TAGS } = require("../../utility/public-views");
 
-const USER_HASH_FORMAT = /^\$2a\$10\$yGsdhh0HUIWMoECia9IcLe[./A-Za-z0-9]{31}$/;
+const isValidUserHash = require("../../utility/is-valid-user-hash");
 
 module.exports = async formData => {
-	const { UserHash, DisplayName } = formData || {};
+	const { UserHash, DisplayName, Email, EmailHash } = formData || {};
 
-	if (typeof UserHash !== "string" || !USER_HASH_FORMAT.test(UserHash)) {
+	if (!isValidUserHash(UserHash) || !isValidUserHash(EmailHash)) {
 		throw new Error("Invalid registration");
 	}
 
@@ -15,10 +15,31 @@ module.exports = async formData => {
 		throw new Error("A name is required");
 	}
 
+	// "@" is how the login screen tells an email from a username
+	if (DisplayName.includes("@")) {
+		throw new Error("A username can't contain @");
+	}
+
+	const email = typeof Email === "string" ? Email.trim().toLowerCase() : "";
+	if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+		throw new Error("A valid email address is required");
+	}
+
+	const username = DisplayName.trim().toLowerCase();
+	const users = await UserDao.ListUsers();
+	if (users.some(x => (x.DisplayName || "").trim().toLowerCase() === username)) {
+		throw new Error("That username is taken");
+	}
+	if (users.some(x => x.Email === email)) {
+		throw new Error("That email is already registered");
+	}
+
 	// Tags are set here and never taken from the request
 	const user = new UserModel({
 		UserHash,
 		DisplayName: DisplayName.trim(),
+		Email: email,
+		EmailHash,
 		Tags: [...SELF_REGISTERED_TAGS]
 	});
 

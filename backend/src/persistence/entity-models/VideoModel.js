@@ -66,5 +66,10 @@ module.exports = class VideoModel {
 		this.VideoFileName = data.VideoFileName;
 		this.ThumbnailName = data.ThumbnailName;
 		this.Comments = data.Comments;
+		// Every save rebuilds the record, so these must be copied or they are lost
+		this.Likes = data.Likes || [];
+		if (data.Visibility) {
+			this.Visibility = data.Visibility;
+		}
 	}
 };

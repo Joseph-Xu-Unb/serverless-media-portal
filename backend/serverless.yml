@@ -416,6 +416,50 @@ functions:
           authorizer:
             name: authorizeAdmin
             resultTtlInSeconds: 0
+  getSharedVideo:
+    handler: src/handlers/public.getSharedVideo
+    events:
+      - http:
+          path: /getSharedVideo
+          method: get
+          cors: true
+  toggleLike:
+    handler: src/handlers/videos.toggleLike
+    events:
+      - http:
+          path: /toggleLike
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
+  setVisibility:
+    handler: src/handlers/videos.setVisibility
+    events:
+      - http:
+          path: /setVisibility
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            resultTtlInSeconds: 0
+  upgradeLogin:
+    handler: src/handlers/users.upgradeLogin
+    events:
+      - http:
+          path: /upgradeLogin
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
+  loginWithEmail:
+    handler: src/handlers/public.loginWithEmail
+    events:
+      - http:
+          path: /loginWithEmail
+          method: post
+          cors: true
   register:
     handler: src/handlers/public.register
     description: Self-registration (no login required)

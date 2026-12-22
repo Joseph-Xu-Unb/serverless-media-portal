@@ -4,6 +4,8 @@ const listUsers = require("../use-cases/users/list-users");
 const addUser = require("../use-cases/users/add-user");
 const editUser = require("../use-cases/users/edit-user");
 const deleteUser = require("../use-cases/users/delete-user");
+const upgradeLogin = require("../use-cases/users/upgrade-login");
+const { getUserFromEvent } = require("../utility/request-helpers");
 
 module.exports.listUsers = async () => {
 	try {
@@ -44,5 +46,16 @@ module.exports.deleteUser = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in deleteUser", e);
+	}
+};
+
+module.exports.upgradeLogin = async event => {
+	try {
+		const { UserHash } = JSON.parse(event.body);
+		await upgradeLogin(UserHash, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in upgradeLogin", e);
 	}
 };

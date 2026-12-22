@@ -1,9 +1,9 @@
 const makeThumbnail = require("../application/misc/thumbnail-generation/make-thumbnail");
 const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
-const getVideo = require("../use-cases/videos/get-video");
+const getVideo = require("../application/videos/get-video");
 const { extractQueryStringParam } = require("../utility/request-helpers");
-const { PUBLIC_TAG } = require("../utility/public-views");
+const { canOpenByLink } = require("../utility/public-views");
 
 const FRONTEND_URL = "https://d1fcubabl0rkm4.cloudfront.net";
 
@@ -17,8 +17,11 @@ const escapeHtml = (str = "") =>
 module.exports.shareVideo = async event => {
 	try {
 		const videoHash = extractQueryStringParam(event, "videoHash");
-		// Only public videos get a preview; others fail here and are just redirected
-		const video = await getVideo(videoHash, { Tags: [PUBLIC_TAG] });
+		// Private videos get no preview; they fail here and are just redirected
+		const video = await getVideo(videoHash);
+		if (!video || !canOpenByLink(video)) {
+			throw new Error("No preview for this video");
+		}
 		const title = escapeHtml(video.Title || "Watch Video");
 		const description = escapeHtml(video.Description || "Watch this video on Family Media & Vlog Portal");
 		const imageUrl = video.ThumbnailName

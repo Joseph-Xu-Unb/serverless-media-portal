@@ -7,7 +7,9 @@ const { extractQueryStringParam, getUserFromEvent, handleErrors } = require("../
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideoUploadUrl = require("../application/videos/get-video-upload-url");
 const addVideo = require("../use-cases/videos/add-video");
-const { toVideoView, toCommentViews } = require("../utility/public-views");
+const { toVideoView, toCommentViews, toCounts } = require("../utility/public-views");
+const toggleLike = require("../use-cases/videos/toggle-like");
+const setVisibility = require("../use-cases/videos/set-visibility");
 const deleteVideo = require("../use-cases/videos/delete-video");
 const getCommentsForVideo = require("../use-cases/videos/get-comments-for-video");
 const addCommentToVideo = require("../use-cases/videos/add-comment-to-video");
@@ -139,5 +141,28 @@ module.exports.deleteCommentFromVideo = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in deleteCommentFromVideo", e);
+	}
+};
+
+module.exports.toggleLike = async event => {
+	try {
+		const { VideoHash, Liked } = JSON.parse(event.body);
+		const user = getUserFromEvent(event);
+		const video = await toggleLike(VideoHash, Boolean(Liked), user);
+
+		return ResponseFactory.getSuccessResponse(toCounts(video, user));
+	} catch (e) {
+		return handleErrors("Error in toggleLike", e);
+	}
+};
+
+module.exports.setVisibility = async event => {
+	try {
+		const { VideoHash, Visibility } = JSON.parse(event.body);
+		await setVisibility(VideoHash, Visibility);
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in setVisibility", e);
 	}
 };

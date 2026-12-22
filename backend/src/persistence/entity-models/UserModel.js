@@ -20,6 +20,12 @@ module.exports = class UserModel {
 			this.Tags = data.Tags;
 		}
 
+		// Kept when an admin edits the user
+		if (data.Email) {
+			this.Email = data.Email;
+			this.EmailHash = data.EmailHash;
+		}
+
 		this.UserHash = data.UserHash;
 		this.DisplayName = data.DisplayName;
 	}
