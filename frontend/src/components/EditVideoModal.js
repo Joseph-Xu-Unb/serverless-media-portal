@@ -90,12 +90,12 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, isUserAnAdmi
 					</Form.Row>
 
 					{isUserAnAdmin && (
-					<Form.Row>
-						<Form.Label column xs={3}>View count:</Form.Label>
-						<Col>
-							<Form.Control name="viewCount" type="number" defaultValue={video.ViewCount} required />
-						</Col>
-					</Form.Row>
+						<Form.Row>
+							<Form.Label column xs={3}>View count:</Form.Label>
+							<Col>
+								<Form.Control name="viewCount" type="number" defaultValue={video.ViewCount} required />
+							</Col>
+						</Form.Row>
 					)}
 
 					<Form.Row>
@@ -106,28 +106,28 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, isUserAnAdmi
 					</Form.Row>
 
 					{isUserAnAdmin && (
-					<Form.Row>
-						<Form.Label column xs={3}>Tags:</Form.Label>
-						<Col className="pt-2">
-							{isLoadingTags ? (
-								<Spinner animation="grow" size="sm" />
-							) : (
-								allTags.map(tag => (
-									<Form.Check
-										key={tag}
-										custom
-										inline
-										label={tag}
-										type="checkbox"
-										name={tag}
-										id={tag}
-										value={true}
-										defaultChecked={video.Tags ? video.Tags.includes(tag) : false}
-									/>
-								))
-							)}
-						</Col>
-					</Form.Row>
+						<Form.Row>
+							<Form.Label column xs={3}>Tags:</Form.Label>
+							<Col className="pt-2">
+								{isLoadingTags ? (
+									<Spinner animation="grow" size="sm" />
+								) : (
+									allTags.map(tag => (
+										<Form.Check
+											key={tag}
+											custom
+											inline
+											label={tag}
+											type="checkbox"
+											name={tag}
+											id={tag}
+											value={true}
+											defaultChecked={video.Tags ? video.Tags.includes(tag) : false}
+										/>
+									))
+								)}
+							</Col>
+						</Form.Row>
 					)}
 
 					<hr />

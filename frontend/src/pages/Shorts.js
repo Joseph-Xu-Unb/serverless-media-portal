@@ -157,7 +157,6 @@ export default function Shorts() {
 							isNext={index === activeIndex + 1}
 							isMuted={isMuted}
 							isSignedIn={feed.isSignedIn}
-							isAdmin={isAdmin}
 							updateVideo={updateVideo}
 							openSheet={type => setSheet({ type, hash: video.VideoHash })}
 						/>
@@ -183,7 +182,7 @@ export default function Shorts() {
 	);
 }
 
-function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, updateVideo, openSheet }) {
+function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVideo, openSheet }) {
 	const player = useRef(null);
 	const [isPaused, setIsPaused] = useState(false);
 	const [notice, setNotice] = useState("");

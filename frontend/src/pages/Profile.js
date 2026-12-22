@@ -4,7 +4,7 @@ import { Button, Spinner } from "react-bootstrap";
 import styled from "styled-components";
 import MobilePage from "../components/MobilePage";
 import ManageVideoSheet from "../components/ManageVideoSheet";
-import { authGet, authPost } from "../lib/auth-fetch";
+import { authPost } from "../lib/auth-fetch";
 import loadProfile from "../lib/load-profile";
 import uploadFile from "../lib/upload-file";
 
