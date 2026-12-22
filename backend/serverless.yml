@@ -215,6 +215,9 @@ functions:
           path: /listAllVideosForUser
           method: get
           cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
   getVideo:
     handler: src/handlers/videos.getVideo
     description: Gets a single video
@@ -223,6 +226,9 @@ functions:
           path: /getVideo
           method: get
           cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
   listRandomVideos:
     handler: src/handlers/videos.listRandomVideos
     description: Get a random list of videos for a given user
@@ -231,6 +237,9 @@ functions:
           path: /listRandomVideos
           method: get
           cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
   addViewToVideo:
     handler: src/handlers/videos.addViewToVideo
     description: Adds one view to the specified video hash
@@ -239,6 +248,9 @@ functions:
           path: /addViewToVideo
           method: get
           cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
   editVideo:
     handler: src/handlers/videos.editVideo
     description: Save edits to video
@@ -291,6 +303,9 @@ functions:
           path: /getCommentsForVideo
           method: get
           cors: true
+          authorizer:
+            name: authorizeUser
+            resultTtlInSeconds: 0
   addCommentToVideo:
     handler: src/handlers/videos.addCommentToVideo
     description: Adds a comment to a video
