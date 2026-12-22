@@ -61,12 +61,20 @@ export default function Moderation() {
 						</div>
 						{video.PendingApproval && (
 							<Button size="sm" variant="success" className="mr-1"
-								onClick={() => send("moderateVideo", { VideoHash: video.VideoHash, Action: "approve" })}>Approve</Button>
+								onClick={() => send("moderateVideo", {
+									VideoHash: video.VideoHash,
+									Action: "approve",
+									Seen: { Title: video.Title, Description: video.Description }
+								})}>Approve</Button>
 						)}
-						<Button size="sm" variant={video.Hidden ? "outline-secondary" : "danger"} className="mr-1"
-							onClick={() => send("moderateVideo", { VideoHash: video.VideoHash, Action: video.Hidden ? "unhide" : "hide" })}>
-							{video.Hidden ? "Unhide" : "Hide"}
-						</Button>
+						{video.OwnerBlocked ? (
+							<span className="mr-1">Owner is blocked</span>
+						) : (
+							<Button size="sm" variant={video.Hidden ? "outline-secondary" : "danger"} className="mr-1"
+								onClick={() => send("moderateVideo", { VideoHash: video.VideoHash, Action: video.Hidden ? "unhide" : "hide" })}>
+								{video.Hidden ? "Unhide" : "Hide"}
+							</Button>
+						)}
 						{(video.Reports || []).length > 0 && (
 							<Button size="sm" variant="outline-secondary"
 								onClick={() => send("moderateVideo", { VideoHash: video.VideoHash, Action: "dismiss" })}>Dismiss reports</Button>

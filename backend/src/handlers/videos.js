@@ -218,8 +218,8 @@ module.exports.listModeration = async event => {
 
 module.exports.moderateVideo = async event => {
 	try {
-		const { VideoHash, Action } = JSON.parse(event.body);
-		await moderate.act(VideoHash, Action);
+		const { VideoHash, Action, Seen } = JSON.parse(event.body);
+		await moderate.act(VideoHash, Action, Seen);
 
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {

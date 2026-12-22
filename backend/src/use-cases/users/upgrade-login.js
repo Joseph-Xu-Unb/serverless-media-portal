@@ -1,7 +1,7 @@
 const UserDao = require("../../persistence/daos/UserDao");
 const VideoDao = require("../../persistence/daos/VideoDao");
 const UserModel = require("../../persistence/entity-models/UserModel");
-const VideoModel = require("../../persistence/entity-models/VideoModel");
+const changeVideo = require("../../application/videos/change-video");
 const isValidUserHash = require("../../utility/is-valid-user-hash");
 
 // Moves an account from the old name + birthday + password login to name + password
@@ -22,14 +22,12 @@ module.exports = async (newHash, user) => {
 	const swap = hash => (hash === oldHash ? newHash : hash);
 
 	for (const video of await VideoDao.ListAllVideos()) {
-		const likes = video.Likes || [];
-		const comments = video.Comments || [];
+		const isAffected = x => (x.Likes || []).includes(oldHash) || (x.Comments || []).some(c => c.UserHash === oldHash);
 
-		if (likes.includes(oldHash) || comments.some(x => x.UserHash === oldHash)) {
-			await VideoDao.AddVideo(new VideoModel({
-				...video,
-				Likes: likes.map(swap),
-				Comments: comments.map(x => ({ ...x, UserHash: swap(x.UserHash) }))
+		if (isAffected(video)) {
+			await changeVideo(video.VideoHash, latest => ({
+				Likes: (latest.Likes || []).map(swap),
+				Comments: (latest.Comments || []).map(x => ({ ...x, UserHash: swap(x.UserHash) }))
 			}));
 		}
 	}

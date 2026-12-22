@@ -1,3 +1,4 @@
+const retryOnConflict = require("../../utility/retry-on-conflict");
 const addVideo = require("../../application/videos/add-video");
 const getVideo = require("../../application/videos/get-video");
 const isUserAuthorizedToViewVideo = require("../../application/videos/is-user-authorized-to-view-video");
@@ -15,11 +16,12 @@ module.exports = async (formData, user) => {
 		throw new Error("You're commenting very fast. Please wait a little.");
 	}
 
-	const existingVideo = await getExistingVideo(formData.VideoHash, user);
 	const newComment = createNewComment(formData, user);
-	const newVideo = createVideoWithNewComment(existingVideo, newComment);
 
-	await addVideo(newVideo);
+	await retryOnConflict(async () => {
+		const existingVideo = await getExistingVideo(formData.VideoHash, user);
+		await addVideo(createVideoWithNewComment(existingVideo, newComment));
+	});
 };
 
 const getExistingVideo = async (videoHash, user) => {

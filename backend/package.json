@@ -16,7 +16,7 @@
 		"serverless-plugin-scripts": "^1.0.2"
 	},
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1",
+		"test": "node --test test/*.test.js",
 		"offline": "serverless offline --noCache --httpPort 3001",
 		"deploy": "serverless deploy"
 	},

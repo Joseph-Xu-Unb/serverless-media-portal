@@ -33,6 +33,10 @@ module.exports.save = async ({ Bio, PhotoKey }, user) => {
 	if (!record) {
 		throw new Error("No such user");
 	}
+	// Visitors can see profiles, so writing on one needs a confirmed email, like posting
+	if (!(isAdmin(record) || record.EmailVerified)) {
+		throw new Error("Please verify your email address first");
+	}
 
 	const updated = { ...record };
 

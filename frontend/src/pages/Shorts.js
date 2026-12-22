@@ -231,7 +231,10 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 	const togglePlay = () => {
 		const el = player.current;
 		if (el.paused) {
-			el.play();
+			const playing = el.play();
+			if (playing) {
+				playing.catch(() => setIsPaused(true));
+			}
 		} else {
 			el.pause();
 		}
@@ -369,7 +372,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, isAdmin, 
 			</Actions>
 			<Caption>
 				<strong>@{channel}</strong>
-				<div>{video.Title}</div>
+				{!(video.Description || "").startsWith(video.Title) && <div>{video.Title}</div>}
 				{video.PendingApproval && <em>Waiting for approval before it is public</em>}
 				{video.Hidden && <em>Hidden by the site owner</em>}
 				<p>{video.Description}</p>

@@ -106,6 +106,10 @@ export default function Post() {
 					Tags: selectedTags
 				}
 			});
+			if (saved && !saved.success) {
+				// The server refused it, so the next try starts with a new upload
+				setUploadKey(null);
+			}
 			if (!saved || !saved.success) {
 				throw new Error((saved && saved.message) || "Couldn't save the video");
 			}

@@ -27,10 +27,13 @@ export default function ManageVideoSheet({ video, onClose, onChanged }) {
 		}
 	};
 
+	// A title that was made from the caption follows it; one typed separately is left alone
+	const isTitleFromCaption = (video.Description || "").slice(0, 50).trim() === video.Title;
+
 	const saveCaption = () => run(() => authPost("http://localhost:3001/dev/editVideo", {
 		video: {
 			VideoHash: video.VideoHash,
-			Title: caption.trim().slice(0, 50) || video.Title,
+			Title: (isTitleFromCaption && caption.trim().slice(0, 50).trim()) || video.Title,
 			Description: caption.trim(),
 			VideoDate: video.VideoDate,
 			// Only admins can change these, and they are kept as they are

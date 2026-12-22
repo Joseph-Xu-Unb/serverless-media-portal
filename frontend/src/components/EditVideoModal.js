@@ -38,7 +38,8 @@ export default function EditVideoModal ({ isOpen, setIsOpen, video, isUserAnAdmi
 			newVideo.Tags = getSelectedTags(formData);
 		}
 
-		if(isUserAnAdmin && newVideo.Tags.length === 0) {
+		// Members' videos have no tags; adding one could show a private video to others
+		if(isUserAnAdmin && newVideo.Tags.length === 0 && (video.Tags || []).length > 0) {
 			addToast("Error: at least one tag must be selected", {
 				appearance: "warning",
 				autoDismiss: true,

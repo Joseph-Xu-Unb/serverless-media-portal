@@ -3,6 +3,7 @@ const getVideo = require("../../application/videos/get-video");
 const VideoModel = require("../../persistence/entity-models/VideoModel");
 const S3 = require("../../persistence/storage/S3");
 const MediaConvert = require("../../persistence/storage/MediaConvert");
+const LimitDao = require("../../persistence/daos/LimitDao");
 const limits = require("../../utility/upload-limits");
 const { consume, DAY } = require("../../utility/rate-limit");
 const { isAdmin, VISIBILITIES } = require("../../utility/access");
@@ -32,6 +33,12 @@ module.exports = async (formData, user) => {
 
 	if (!size) {
 		throw new Error("The video did not finish uploading");
+	}
+
+	// An upload is used once. Otherwise a second file sent to the same place could later
+	// replace a video that had already been approved.
+	if (!await LimitDao.Increment(`upload-used#${videoHash}`, 1, Math.floor(Date.now() / 1000) + (7 * DAY))) {
+		throw new Error("That upload has already been used. Please choose the video again.");
 	}
 
 	const caption = String(formData.Description || "").trim();

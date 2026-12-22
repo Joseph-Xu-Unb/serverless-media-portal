@@ -1,19 +1,20 @@
+const retryOnConflict = require("../../utility/retry-on-conflict");
 const addVideo = require("../../application/videos/add-video");
 const getVideo = require("../../application/videos/get-video");
 const isUserAuthorizedToViewVideo = require("../../application/videos/is-user-authorized-to-view-video");
 const VideoModel = require("../../persistence/entity-models/VideoModel");
 
-module.exports = async (videoHash, commentHash, user) => {
-	const existingVideo = await getExistingVideo(videoHash, user);
-	const commentToDelete = getCommentFromVideo(existingVideo, commentHash);
+module.exports = async (videoHash, commentHash, user) => retryOnConflict(async () => {
+		const existingVideo = await getExistingVideo(videoHash, user);
+		const commentToDelete = getCommentFromVideo(existingVideo, commentHash);
 
-	if (!isUserAuthorizedToDeleteComment(commentToDelete, commentHash, user)) {
-		throw new Error(`User is not authorized to delete comment ${commentHash} on video ${videoHash}`);
-	}
+		if (!isUserAuthorizedToDeleteComment(commentToDelete, commentHash, user)) {
+			throw new Error(`User is not authorized to delete comment ${commentHash} on video ${videoHash}`);
+		}
 
-	const videoWithCommentRemoved = deleteCommentFromVideo(existingVideo, commentHash);
-	await addVideo(videoWithCommentRemoved);
-};
+		const videoWithCommentRemoved = deleteCommentFromVideo(existingVideo, commentHash);
+		await addVideo(videoWithCommentRemoved);
+});
 
 const getExistingVideo = async (videoHash, user) => {
 	const existingVideo = await getVideo(videoHash);

@@ -38,10 +38,16 @@ class DynamoDB {
 		return done(() => ({ Item: copy(table(TableName).get(Key[KEYS[TableName]])) }));
 	}
 
-	putItem({ TableName, Item, ConditionExpression }) {
+	putItem({ TableName, Item, ConditionExpression, ExpressionAttributeValues: values }) {
 		return done(() => {
 			const key = Item[KEYS[TableName]];
-			if (ConditionExpression && table(TableName).has(key)) {
+			const current = table(TableName).get(key);
+			const conditions = {
+				"attribute_not_exists(UserHash)": () => !current,
+				"attribute_not_exists(Version)": () => !current || current.Version === undefined,
+				"Version = :expected": () => Boolean(current) && current.Version === values[":expected"]
+			};
+			if (ConditionExpression && !conditions[ConditionExpression]()) {
 				throw fail("ConditionalCheckFailedException");
 			}
 			table(TableName).set(key, copy(Item));

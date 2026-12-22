@@ -46,7 +46,9 @@ test("a member's video waits for approval before it is public", async () => {
 	assert.strictEqual(own.PendingApproval, true);
 	assert.strictEqual(own.Visibility, "public");
 
-	await call(videos.moderateVideo, admin, { VideoHash, Action: "approve" });
+	const approve = Seen => call(videos.moderateVideo, admin, { VideoHash, Action: "approve", Seen });
+	assert.strictEqual((await approve({ Title: "Old words" })).success, false, "not what the admin saw");
+	await approve({ Title: "Sunset", Description: "Sunset" });
 	assert.deepStrictEqual(await feed(), [VideoHash]);
 
 	await call(videos.editVideo, ann, { video: { VideoHash, Title: "Changed", VideoDate: "2026-03-03" } });
@@ -228,4 +230,45 @@ test("a profile photo must be the member's own upload", async () => {
 	fake.state.objects[`image-bucket/${upload.photoKey}`] = { size: 1 };
 	assert.strictEqual((await call(users.updateProfile, ann, { PhotoKey: upload.photoKey, Bio: "Hi" })).success, true);
 	assert.strictEqual(fake.table("users").get(ann.UserHash).Bio, "Hi");
+});
+
+test("a like arriving with a hide can't undo it", async () => {
+	const { admin, bob } = setup();
+	addVideo({ VideoHash: "ann00000000", OwnerId: "ann", Visibility: "public" });
+
+	await Promise.all([
+		call(videos.toggleLike, bob, { VideoHash: "ann00000000", Liked: true }),
+		call(videos.moderateVideo, admin, { VideoHash: "ann00000000", Action: "hide" })
+	]);
+	assert.strictEqual(stored("ann00000000").Hidden, true);
+});
+
+test("saving a stale copy is refused and a deleted video stays deleted", async () => {
+	setup();
+	const VideoDao = require("../src/persistence/daos/VideoDao");
+	addVideo({ VideoHash: "ann00000000" });
+	const first = await VideoDao.GetVideo("ann00000000");
+	const second = await VideoDao.GetVideo("ann00000000");
+
+	await VideoDao.AddVideo(first);
+	await assert.rejects(VideoDao.AddVideo(second));
+	await VideoDao.DeleteVideo("ann00000000");
+	await assert.rejects(VideoDao.AddVideo(first));
+});
+
+test("an upload can't be used a second time, and text fields must be text", async () => {
+	const { admin, ann } = setup();
+	const form = await call(videos.createUpload, ann, { formData: { fileName: "a.mp4" } });
+	const send = () => call(videos.addVideo, ann, { formData: { uploadKey: form.uploadKey, VideoDate: "2026-01-01" } });
+	fake.state.objects[`upload-bucket/${form.uploadKey}`] = { size: 10 };
+	const { VideoHash } = await send();
+	await call(videos.deleteVideo, ann, null, { videoHash: VideoHash });
+	fake.state.objects[`upload-bucket/${form.uploadKey}`] = { size: 10 };
+	assert.strictEqual((await send()).success, false);
+
+	addVideo({ VideoHash: "ann00000000", OwnerId: "ann" });
+	for (const change of [{ Title: { x: 1 } }, { VideoDate: "Buy this 2020" }, { Description: ["x"] }]) {
+		const video = { VideoHash: "ann00000000", Title: "t", VideoDate: "2026-01-01", ...change };
+		assert.strictEqual((await call(videos.editVideo, admin, { video })).success, false);
+	}
 });

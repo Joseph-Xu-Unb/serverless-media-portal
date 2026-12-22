@@ -1,14 +1,15 @@
+const retryOnConflict = require("../../utility/retry-on-conflict");
 const addVideo = require("../../application/videos/add-video");
 const getVideo = require("../../application/videos/get-video");
 const isUserAuthorizedToViewVideo = require("../../application/videos/is-user-authorized-to-view-video");
 
-module.exports = async (videoHash, user) => {
-	const existingVideo = await getExistingVideo(videoHash, user);
-	const newVideo = addSingleViewToVideo(existingVideo);
-	const res = await addVideo(newVideo);
+module.exports = async (videoHash, user) => retryOnConflict(async () => {
+		const existingVideo = await getExistingVideo(videoHash, user);
+		const newVideo = addSingleViewToVideo(existingVideo);
+		const res = await addVideo(newVideo);
 
-	return res;
-};
+		return res;
+});
 
 const getExistingVideo = async (videoHash, user) => {
 	const existingVideo = await getVideo(videoHash);

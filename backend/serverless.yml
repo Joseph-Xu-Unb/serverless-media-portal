@@ -540,6 +540,7 @@ functions:
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   deleteUser:
+    timeout: 29
     handler: src/handlers/users.deleteUser
     description: Deletes a user
     events:
@@ -641,6 +642,7 @@ functions:
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   setUserStatus:
+    timeout: 29
     handler: src/handlers/users.setUserStatus
     events:
       - http:
@@ -818,6 +820,7 @@ functions:
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
   onVideoConverted:
+    ephemeralStorageSize: 2048
     handler: src/handlers/misc.onVideoConverted
     description: Makes the covers and publishes a video once MediaConvert has finished
     memorySize: 3008
@@ -843,6 +846,7 @@ functions:
     description: Run by hand once to convert videos uploaded earlier
     timeout: 300
   runAfterDeploy:
+    timeout: 300
     handler: src/handlers/misc.runAfterDeploy
   shareVideo:
     handler: src/handlers/misc.shareVideo

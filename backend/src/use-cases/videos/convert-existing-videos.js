@@ -1,6 +1,5 @@
 const VideoDao = require("../../persistence/daos/VideoDao");
-const addVideo = require("../../application/videos/add-video");
-const VideoModel = require("../../persistence/entity-models/VideoModel");
+const changeVideo = require("../../application/videos/change-video");
 const MediaConvert = require("../../persistence/storage/MediaConvert");
 
 // Run by hand, once, for videos uploaded before conversion existed.
@@ -15,7 +14,7 @@ module.exports = async ({ force } = {}) => {
 			destination: `s3://${process.env.videoBucketName}/${video.VideoHash}-720`,
 			metadata: { videoHash: video.VideoHash, mode: "backfill" }
 		});
-		await addVideo(new VideoModel({ ...video, ConvertRequestedOn: new Date().toISOString() }));
+		await changeVideo(video.VideoHash, () => ({ ConvertRequestedOn: new Date().toISOString() }));
 	}
 
 	return { started: videos.length };
