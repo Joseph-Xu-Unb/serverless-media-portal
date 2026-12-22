@@ -118,6 +118,7 @@ export default function Shorts() {
 		<Screen>
 			<TopBar>
 				<a href={`${base}/`}>{feed.isSignedIn ? "‹ Home" : "Log in / Sign up"}</a>
+				{feed.isSignedIn && <a href={`${base}/post`} aria-label="Post a video">＋ Post</a>}
 				<button type="button" onClick={() => setIsMuted(!isMuted)}>
 					{isMuted ? "🔇 Tap for sound" : "🔊 Sound on"}
 				</button>

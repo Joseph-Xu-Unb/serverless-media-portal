@@ -192,3 +192,15 @@ test("existing users get an ID and existing videos go to the real admin", async 
 	assert.ok(zed.UserId);
 	assert.strictEqual(stored("old00000000").OwnerId, zed.UserId);
 });
+
+test("only the owner chooses a cover, from the three frames", async () => {
+	const { ann, bob } = setup();
+	addVideo({ VideoHash: "ann00000000", OwnerId: "ann", Visibility: "public" });
+	fake.state.objects["image-bucket/ann00000000-2.jpg"] = { size: 1 };
+	const choose = (user, Index) => call(videos.setCover, user, { VideoHash: "ann00000000", Index });
+
+	assert.strictEqual((await choose(bob, 2)).success, false);
+	assert.strictEqual((await choose(ann, "../x")).success, false);
+	assert.strictEqual((await choose(ann, 2)).success, true);
+	assert.strictEqual(stored("ann00000000").ThumbnailName, "ann00000000-2.jpg");
+});

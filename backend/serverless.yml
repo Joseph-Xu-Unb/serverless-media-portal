@@ -683,6 +683,18 @@ functions:
           path: /verifyEmail
           method: post
           cors: true
+  setCover:
+    handler: src/handlers/videos.setCover
+    events:
+      - http:
+          path: /setCover
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
   getSharedVideo:
     handler: src/handlers/public.getSharedVideo
     events:

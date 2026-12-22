@@ -9,6 +9,7 @@ const { getMedia } = require("../utility/media-links");
 const createUpload = require("../use-cases/videos/create-upload");
 const reportVideo = require("../use-cases/videos/report-video");
 const moderate = require("../use-cases/videos/moderate");
+const setCover = require("../use-cases/videos/set-cover");
 const loadOwners = require("../utility/owners");
 const addVideo = require("../use-cases/videos/add-video");
 const { toVideoView, toCommentViews, toCounts } = require("../utility/public-views");
@@ -223,5 +224,16 @@ module.exports.moderateVideo = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in moderateVideo", e);
+	}
+};
+
+module.exports.setCover = async event => {
+	try {
+		const { VideoHash, Index } = JSON.parse(event.body);
+		await setCover(VideoHash, Index, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse();
+	} catch (e) {
+		return handleErrors("Error in setCover", e);
 	}
 };

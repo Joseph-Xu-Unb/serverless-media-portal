@@ -317,7 +317,7 @@ export default function Browse() {
 					{filteredVideos.length === 0 ? (
 						<EmptyState>
 							{sortedVideos.length === 0
-								? "No videos available yet. Upload one from the Upload page!"
+								? "No videos available yet. Tap + to post one."
 								: "No videos match your search or filter."}
 						</EmptyState>
 					) : (
