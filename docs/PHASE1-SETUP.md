@@ -3,6 +3,14 @@
 None of this has run on AWS yet. Deploy to a **test stage** first and leave `production` alone until
 the checks at the end pass.
 
+**Do not merge this into `master` yet.** `master` now deploys straight to production through GitHub
+Actions (`.github/workflows/deploy.yml`). Do the steps below first. The deploy role in
+`.github/aws/github-actions-deploy-role.yml` also lacks permissions this version needs, so the
+workflow would fail until it is extended: creating and changing S3 buckets, the DynamoDB limits
+table, CloudFront distributions, public keys and origin access control, the MediaConvert IAM role,
+the EventBridge rule, and new API paths. Deploy the test stage from your own computer; the workflow
+only covers production.
+
 Deploy the final branch, `phase1-6-playback`. The earlier `phase1-*` branches show the work step by
 step but lack the fixes made after review.
 
