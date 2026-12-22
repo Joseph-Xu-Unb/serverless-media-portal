@@ -12,11 +12,11 @@ export function AuthWrapper(props) {
 		processLogin(false);
 	}, []);
 
-	const processLogin = async (userInitiatedLogin, hash = undefined) => {
+	const processLogin = async (userInitiatedLogin, hash = undefined, fallbackHash = undefined) => {
 		try {
 			setIsLoading(true);
 
-			if (await logUserIn(hash)) {
+			if (await logUserIn(hash) || (fallbackHash && await logUserIn(fallbackHash))) {
 				setIsAuthorized(true);
 			} else if (userInitiatedLogin) {
 				setHasFailedLoginAttempts(true);
@@ -36,6 +36,9 @@ export function AuthWrapper(props) {
 		}
 	};
 
+	// Short video links are open to visitors; the API only gives them public videos
+	const isShortVideoPage = window.location.pathname.startsWith(`${process.env.PUBLIC_URL || ""}/v/`);
+
 	return (
 		<div>
 			{isLoading ? (
@@ -44,7 +47,7 @@ export function AuthWrapper(props) {
 					role="status"
 					style={style.centered}
 				/>
-			) : !isAuthorized ? (
+			) : !isAuthorized && !isShortVideoPage ? (
 				<Login
 					processLogin={processLogin}
 					hasFailedLoginAttempts={hasFailedLoginAttempts}

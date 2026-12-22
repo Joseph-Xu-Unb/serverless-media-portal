@@ -7,6 +7,7 @@ const { extractQueryStringParam, getUserFromEvent, handleErrors } = require("../
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideoUploadUrl = require("../application/videos/get-video-upload-url");
 const addVideo = require("../use-cases/videos/add-video");
+const { toVideoView, toCommentViews } = require("../utility/public-views");
 const deleteVideo = require("../use-cases/videos/delete-video");
 const getCommentsForVideo = require("../use-cases/videos/get-comments-for-video");
 const addCommentToVideo = require("../use-cases/videos/add-comment-to-video");
@@ -14,9 +15,10 @@ const deleteCommentFromVideo = require("../use-cases/videos/delete-comment-from-
 
 module.exports.listAllVideosForUser = async event => {
 	try {
-		const videos = await listAllVideosForUser(getUserFromEvent(event));
+		const user = getUserFromEvent(event);
+		const videos = await listAllVideosForUser(user);
 
-		return ResponseFactory.getSuccessResponse({ videos });
+		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user)) });
 	} catch (e) {
 		return handleErrors("Error in listAllVideosForUser", e);
 	}
@@ -25,9 +27,10 @@ module.exports.listAllVideosForUser = async event => {
 module.exports.getVideo = async event => {
 	try {
 		const videoHash = extractQueryStringParam(event, "videoHash");
-		const video = await getVideo(videoHash, getUserFromEvent(event));
+		const user = getUserFromEvent(event);
+		const video = await getVideo(videoHash, user);
 
-		return ResponseFactory.getSuccessResponse({ video });
+		return ResponseFactory.getSuccessResponse({ video: toVideoView(video, user) });
 	} catch (e) {
 		return handleErrors("Error in getVideo", e);
 	}
@@ -35,12 +38,13 @@ module.exports.getVideo = async event => {
 
 module.exports.listRandomVideos = async event => {
 	try {
+		const user = getUserFromEvent(event);
 		const videos = await listRandomVideos(
-			getUserFromEvent(event),
+			user,
 			extractQueryStringParam(event, "count") || 5
 		);
 
-		return ResponseFactory.getSuccessResponse({ videos });
+		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user)) });
 	} catch (e) {
 		return handleErrors("Error in listRandomVideos", e);
 	}
@@ -102,9 +106,10 @@ module.exports.addVideo = async event => {
 module.exports.getCommentsForVideo = async event => {
 	try {
 		const videoHash = extractQueryStringParam(event, "videoHash");
-		const comments = await getCommentsForVideo(videoHash, getUserFromEvent(event));
+		const user = getUserFromEvent(event);
+		const comments = await getCommentsForVideo(videoHash, user);
 
-		return ResponseFactory.getSuccessResponse({ comments });
+		return ResponseFactory.getSuccessResponse({ comments: toCommentViews(comments, user) });
 	} catch (e) {
 		return handleErrors("Error in getCommentsForVideo", e);
 	}

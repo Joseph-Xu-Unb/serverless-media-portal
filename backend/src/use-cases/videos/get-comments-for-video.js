@@ -6,7 +6,7 @@ module.exports = async (videoHash, user) =>{
 
 	if (!video) {
 		throw new Error(`No video found with hash ${ videoHash}`);
-	} else if (!isUserAuthorizedToViewVideo(video, user)) {
+	} else if (!await isUserAuthorizedToViewVideo(video, user)) {
 		throw new Error(`User is not authorized to interact with video ${videoHash}`);
 	}
 

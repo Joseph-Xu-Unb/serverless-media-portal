@@ -5,7 +5,6 @@ import Comment from "./Comment";
 import CommentForm from "./CommentForm";
 import { Spinner } from "react-bootstrap";
 import { useToasts } from "react-toast-notifications";
-import { getSavedHashFromLocalStorage } from "../lib/local-storage";
 
 const CommentContainer = styled.div`
     margin-top: 16px;
@@ -35,7 +34,6 @@ export function CommentPane({ videoHash, isUserAnAdmin }) {
 	const [commentList, setCommentList] = useState([]);
 	const { addToast } = useToasts();
 	
-	const userHash = getSavedHashFromLocalStorage();
 
 	useEffect(() => { 
 		loadComments();
@@ -98,7 +96,7 @@ export function CommentPane({ videoHash, isUserAnAdmin }) {
 						commentText={c.CommentText}
 						dateCreated={c.CreatedOn}
 						onDeleteCommentClicked={deleteComment}
-						canUserDeleteComment={c.UserHash === userHash || isUserAnAdmin}
+						canUserDeleteComment={c.IsMine || isUserAnAdmin}
 					/>
 				))}
 			</CommentList>

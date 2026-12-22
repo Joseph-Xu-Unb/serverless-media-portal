@@ -3,6 +3,7 @@ const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideo = require("../use-cases/videos/get-video");
 const { extractQueryStringParam } = require("../utility/request-helpers");
+const { PUBLIC_TAG } = require("../utility/public-views");
 
 const FRONTEND_URL = "https://d1fcubabl0rkm4.cloudfront.net";
 
@@ -16,13 +17,14 @@ const escapeHtml = (str = "") =>
 module.exports.shareVideo = async event => {
 	try {
 		const videoHash = extractQueryStringParam(event, "videoHash");
-		const video = await getVideo(videoHash, { Tags: ["Admin"] });
+		// Only public videos get a preview; others fail here and are just redirected
+		const video = await getVideo(videoHash, { Tags: [PUBLIC_TAG] });
 		const title = escapeHtml(video.Title || "Watch Video");
 		const description = escapeHtml(video.Description || "Watch this video on Family Media & Vlog Portal");
 		const imageUrl = video.ThumbnailName
 			? `https://${process.env.imageCloudfrontDomain}/${video.ThumbnailName}`
 			: `${FRONTEND_URL}/logo512.png`;
-		const watchUrl = `${FRONTEND_URL}/watch/${videoHash}`;
+		const watchUrl = `${FRONTEND_URL}/v/${videoHash}`;
 
 		const html = `<!DOCTYPE html>
 <html lang="en">
@@ -51,9 +53,11 @@ module.exports.shareVideo = async event => {
 			body: html
 		};
 	} catch (e) {
+		const hash = extractQueryStringParam(event, "videoHash");
+
 		return {
 			statusCode: 302,
-			headers: { Location: FRONTEND_URL },
+			headers: { Location: hash ? `${FRONTEND_URL}/v/${encodeURIComponent(hash)}` : FRONTEND_URL },
 			body: ""
 		};
 	}

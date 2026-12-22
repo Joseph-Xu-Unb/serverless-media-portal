@@ -416,6 +416,22 @@ functions:
           authorizer:
             name: authorizeAdmin
             resultTtlInSeconds: 0
+  register:
+    handler: src/handlers/public.register
+    description: Self-registration (no login required)
+    events:
+      - http:
+          path: /register
+          method: post
+          cors: true
+  listPublicVideos:
+    handler: src/handlers/public.listPublicVideos
+    description: Videos tagged Public (no login required)
+    events:
+      - http:
+          path: /listPublicVideos
+          method: get
+          cors: true
   handshake:
     handler: src/handlers/misc.handshake
     description: Perform an authenticated handshake

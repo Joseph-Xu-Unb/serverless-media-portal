@@ -276,7 +276,7 @@ export default function Browse() {
 								{featuredVideo.Description && (
 									<FeaturedDesc>{featuredVideo.Description}</FeaturedDesc>
 								)}
-								<WatchButton to={`/watch/${featuredVideo.VideoHash}`}>
+								<WatchButton to={`/v/${featuredVideo.VideoHash}`}>
 									▶ Watch Now
 								</WatchButton>
 							</FeaturedContent>

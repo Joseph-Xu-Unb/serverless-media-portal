@@ -13,7 +13,7 @@ module.exports = async (videoHash, user) => {
 const getExistingVideo = async (videoHash, user) => {
 	const existingVideo = await getVideo(videoHash);
 
-	if (!isUserAuthorizedToViewVideo(existingVideo, user)) {
+	if (!await isUserAuthorizedToViewVideo(existingVideo, user)) {
 		throw new Error(`User is not authorized to interact with video ${videoHash}`);
 	} else if (!existingVideo) {
 		throw new Error(`No video found with hash ${videoHash}`);

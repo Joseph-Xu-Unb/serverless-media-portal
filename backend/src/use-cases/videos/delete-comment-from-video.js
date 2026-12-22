@@ -18,7 +18,7 @@ module.exports = async (videoHash, commentHash, user) => {
 const getExistingVideo = async (videoHash, user) => {
 	const existingVideo = await getVideo(videoHash);
 
-	if (!isUserAuthorizedToViewVideo(existingVideo, user)) {
+	if (!await isUserAuthorizedToViewVideo(existingVideo, user)) {
 		throw new Error(`User is not authorized to interact with video ${videoHash}`);
 	} else if (!existingVideo) {
 		throw new Error(`No video found with hash ${videoHash}`);
@@ -42,13 +42,8 @@ const isUserAuthorizedToDeleteComment = (commentToDelete, commentHash, user) => 
 		return true;
 	}
 
-	/**
-	 * In order versions, SMP did not store the userHash of commenters. For backwards
-	 * compatibility, we will also allow users to delete comments if they have the same
-	 * display name of the person who made it.
-	 */
-	if (commentToDelete.UserHash === user.UserHash
-		|| commentToDelete.UserDisplayName === user.UserDisplayName) {
+	// Display names are not unique, so only the stored owner counts
+	if (user.UserHash && commentToDelete.UserHash === user.UserHash) {
 		return true;
 	} else {
 		return false;

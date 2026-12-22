@@ -22,6 +22,20 @@ module.exports = class UserDao {
 		return true;
 	}
 
+	// Unlike AddUser, this never overwrites an existing account
+	static async RegisterUser(user) {
+		const params = {
+			TableName: process.env.userTableName,
+			Item: marshall(user),
+			ConditionExpression: "attribute_not_exists(UserHash)"
+		};
+
+		await new Dynamo()
+			.GetSdk()
+			.putItem(params)
+			.promise();
+	}
+
 	static async GetUser(userHash) {
 		return new Dynamo().GetRecordFromTable(
 			process.env.userTableName,

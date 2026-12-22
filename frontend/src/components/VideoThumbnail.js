@@ -43,7 +43,7 @@ export default function VideoThumbnail({
 
 	return (
 		<Card>
-			<WrapperLink to={`/watch/${videoHash}`}>
+			<WrapperLink to={`/v/${videoHash}`}>
 				<ThumbnailImageContainer>
 					<img
 						src={`https://${process.env.REACT_APP_imageCloudfrontDomain}/${thumbnailName}`}
