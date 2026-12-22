@@ -152,6 +152,18 @@ Resources:
                   - s3:PutObject
                   - s3:DeleteObject
                 Resource: arn:aws:s3:::smp-frontend-314375682768-ca-central-1/*
+              - Sid: BackendCloudFrontDistributions
+                Effect: Allow
+                Action:
+                  - cloudfront:GetDistribution
+                  - cloudfront:GetDistributionConfig
+                Resource:
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/E1Z9BSQRQN7URS
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/E24JQEYECRLIJR
+              - Sid: CloudFrontList
+                Effect: Allow
+                Action: cloudfront:ListDistributions
+                Resource: "*"
               - Sid: FrontendCloudFrontInvalidation
                 Effect: Allow
                 Action:
