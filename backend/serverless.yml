@@ -34,6 +34,10 @@ provider:
     videoTableName: !Join [ "", [ "smp_Videos-", '${self:custom.options.stage}']]
     userTableName: !Join [ "", [ "smp_Users-", '${self:custom.options.stage}']]
     tagTableName: !Join [ "", [ "smp_Tags-", '${self:custom.options.stage}']]
+    frontendUrl: ${self:custom.options.frontendUrl}
+    # Used to sign the expiring links to videos and covers
+    cloudfrontKeyPairId: !Ref CloudfrontPublicKey
+    cloudfrontPrivateKeyParameter: ${self:custom.options.cloudfrontPrivateKeyParameter}
     # These aren't used on the backend but are printed to console after deployment
     apiGatewayUrl: !Join [ "", [ "https://", !Ref ApiGatewayRestApi, ".execute-api.", '${self:custom.options.region}', ".amazonaws.com/", '${self:custom.options.stage}', "/" ]]
     imageCloudfrontDomain: !GetAtt ImageCloudfrontDistribution.DomainName
@@ -56,10 +60,15 @@ provider:
       Action:
        - s3:GetObject
        - s3:PutObject
-       - s3:PutObjectAcl
+       - s3:DeleteObject
       Resource: 
         - Fn::Join: [ "", [ !GetAtt ImageBucket.Arn, "/*" ]]
         - Fn::Join: [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+    - Effect: "Allow"
+      Action:
+       - ssm:GetParameter
+      Resource:
+        - !Join [ "", [ "arn:aws:ssm:${self:provider.region}:", !Ref "AWS::AccountId", ":parameter", '${self:custom.options.cloudfrontPrivateKeyParameter}']]
 
 resources:
   Resources:
@@ -68,12 +77,13 @@ resources:
       Properties:
         OwnershipControls:
           Rules:
-            - ObjectOwnership: ObjectWriter
+            - ObjectOwnership: BucketOwnerEnforced
+        # Private: this also cuts off files that were uploaded as public-read
         PublicAccessBlockConfiguration:
-          BlockPublicAcls: false
-          BlockPublicPolicy: false
-          IgnorePublicAcls: false
-          RestrictPublicBuckets: false
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -90,12 +100,13 @@ resources:
       Properties:
         OwnershipControls:
           Rules:
-            - ObjectOwnership: ObjectWriter
+            - ObjectOwnership: BucketOwnerEnforced
+        # Private: this also cuts off files that were uploaded as public-read
         PublicAccessBlockConfiguration:
-          BlockPublicAcls: false
-          BlockPublicPolicy: false
-          IgnorePublicAcls: false
-          RestrictPublicBuckets: false
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
         CorsConfiguration:
           CorsRules:
             - AllowedMethods:
@@ -146,6 +157,28 @@ resources:
           -
             AttributeName: TagName
             KeyType: HASH
+    CloudfrontOriginAccessControl:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: ${self:service}-${self:provider.stage}-s3
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+    CloudfrontPublicKey:
+      Type: AWS::CloudFront::PublicKey
+      Properties:
+        PublicKeyConfig:
+          Name: ${self:service}-${self:provider.stage}-key
+          CallerReference: ${self:service}-${self:provider.stage}-key-1
+          EncodedKey: ${self:custom.options.cloudfrontPublicKey}
+    CloudfrontKeyGroup:
+      Type: AWS::CloudFront::KeyGroup
+      Properties:
+        KeyGroupConfig:
+          Name: ${self:service}-${self:provider.stage}-keys
+          Items:
+            - !Ref CloudfrontPublicKey
     ImageCloudfrontDistribution:
       Type: "AWS::CloudFront::Distribution"
       Properties:
@@ -154,25 +187,40 @@ resources:
             CloudFrontDefaultCertificate: true
           Enabled: true
           HttpVersion: http2
-          DefaultRootObject: index.html
           Origins:
             - DomainName: !GetAtt ImageBucket.RegionalDomainName
               Id: smp-s3-image-origin
-              CustomOriginConfig:
-                HTTPPort: 80
-                HTTPSPort: 443
-                OriginProtocolPolicy: https-only
+              OriginAccessControlId: !GetAtt CloudfrontOriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ""
           DefaultCacheBehavior:
-            ViewerProtocolPolicy: allow-all
+            ViewerProtocolPolicy: redirect-to-https
             TargetOriginId: smp-s3-image-origin
+            TrustedKeyGroups:
+              - !Ref CloudfrontKeyGroup
             AllowedMethods:
               - GET
               - HEAD
             Compress: true
-            DefaultTTL: 30
+            DefaultTTL: 86400
             MinTTL: 10
             ForwardedValues:
-              QueryString: true
+              QueryString: false
+    ImageBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref ImageBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Join [ "", [ !GetAtt ImageBucket.Arn, "/*" ]]
+              Condition:
+                StringEquals:
+                  "AWS:SourceArn": !Join [ "", [ "arn:aws:cloudfront::", !Ref "AWS::AccountId", ":distribution/", !Ref ImageCloudfrontDistribution ]]
     VideoCloudfrontDistribution:
       Type: "AWS::CloudFront::Distribution"
       Properties:
@@ -181,26 +229,40 @@ resources:
             CloudFrontDefaultCertificate: true
           Enabled: true
           HttpVersion: http2
-          DefaultRootObject: index.html
           Origins:
             - DomainName: !GetAtt VideoBucket.RegionalDomainName
               Id: smp-s3-video-origin
-              CustomOriginConfig:
-                HTTPPort: 80
-                HTTPSPort: 443
-                OriginProtocolPolicy: https-only
+              OriginAccessControlId: !GetAtt CloudfrontOriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ""
           DefaultCacheBehavior:
-            ViewerProtocolPolicy: allow-all
+            ViewerProtocolPolicy: redirect-to-https
             TargetOriginId: smp-s3-video-origin
+            TrustedKeyGroups:
+              - !Ref CloudfrontKeyGroup
             AllowedMethods:
               - GET
               - HEAD
             Compress: true
-            DefaultTTL: 30
+            DefaultTTL: 86400
             MinTTL: 10
             ForwardedValues:
-              QueryString: true
-
+              QueryString: false
+    VideoBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref VideoBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Join [ "", [ !GetAtt VideoBucket.Arn, "/*" ]]
+              Condition:
+                StringEquals:
+                  "AWS:SourceArn": !Join [ "", [ "arn:aws:cloudfront::", !Ref "AWS::AccountId", ":distribution/", !Ref VideoCloudfrontDistribution ]]
 
 functions:
   authorizeUser:
@@ -411,6 +473,16 @@ functions:
     events:
       - http:
           path: /deleteTag
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeAdmin
+            resultTtlInSeconds: 0
+  getUploadCovers:
+    handler: src/handlers/videos.getUploadCovers
+    events:
+      - http:
+          path: /getUploadCovers
           method: get
           cors: true
           authorizer:

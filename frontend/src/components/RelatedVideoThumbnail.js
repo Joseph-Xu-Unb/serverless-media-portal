@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import styled from "styled-components/macro";
 import convertSecondsToMinutes from "../lib/convert-seconds-to-minutes";
 
-export default function RelatedVideoThumbnail({ videoHash, title, date, thumbnailName, duration }) {
+export default function RelatedVideoThumbnail({ videoHash, title, date, coverUrl, duration }) {
 	return (
 		<ThumbnailContainer>
 			<WrapperLink to={`/watch/${videoHash}`}>
 				<ThumbnailImageContainer>
-					<img src={`https://${process.env.REACT_APP_imageCloudfrontDomain}/${thumbnailName}`} />
+					<img src={coverUrl} alt="" />
 					<Timestamp>{convertSecondsToMinutes(duration)}</Timestamp>
 				</ThumbnailImageContainer>
 				<MetadataContainer>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Spinner } from "react-bootstrap";
 import styled from "styled-components";
+import { authGet } from "../lib/auth-fetch";
 
 const ThumbnailImage = styled.img`
 	border: 2px solid #FFF;
@@ -29,99 +30,63 @@ const ThumbnailLoadingPlaceholder = styled.div`
 	display: inline-block;
 `;
 
-/**
- * This component should be a target for refactoring; it's not the cleanest approach.
- * 
- * This component works by taking a video name and attempting to fetch the 3 thumbnails 
- * that it expects to be generated. It generates the URL of the thumbnail based on the 
- * video name then makes a total of 12 attempts to fetch the file, with a 5 second delay 
- * between each attempt. This assumes that at least one thumbnail will be generated 
- * within a minute it being called (i.e. after the video upload has completed).
- */
+// Waits for the three covers that are generated after an upload, then lets you pick one
 export function ThumbnailSelector({ videoName, onThumbnailSelected }) {
-	const [thumbnailImageNames, setThumbnailImageNames] = useState([]);
-	const thumbnailImageNamesThatExist = useRef([]);
-	const [forceRender, setForceRender] = useState(true);
-	const [selectedThumbnailUrl, setSelectedThumbnailUrl] = useState();
-	const [haveAllImagesBeenLoaded, setHaveAllImagesBeenLoaded] = useState(false);
+	const [covers, setCovers] = useState([]);
+	const [selected, setSelected] = useState();
+	const [isWaiting, setIsWaiting] = useState(true);
+	const hasSelected = useRef(false);
 
-	const numberOfThumbnailsToFetch = 3;
-
-	useEffect(() => {
-		buildThumbnailUrlList();
-	}, []);
-
-	useEffect(() => {
-		loadImages();
-	}, [thumbnailImageNames]);
-
-	useEffect(() => {
-		setForceRender(!forceRender);
-		selectedThumbnail(thumbnailImageNamesThatExist.current[0]);
-
-		if (thumbnailImageNamesThatExist.current.length === numberOfThumbnailsToFetch) {
-			setHaveAllImagesBeenLoaded(true);
-		}
-	}, [thumbnailImageNamesThatExist.current]);
-
-	const buildThumbnailUrlList = async () => {
-		const thumbnailImages = [];
-		const videoNameWithoutExtension = videoName.replace(".mp4", "");
-
-		for (let x = 0; x < numberOfThumbnailsToFetch; x += 1) {
-			thumbnailImages.push(`${videoNameWithoutExtension}-${x}.jpg`);
-		}
-
-		setThumbnailImageNames(thumbnailImages);
+	const select = name => {
+		setSelected(name);
+		onThumbnailSelected(name);
 	};
 
-	const loadImages = async () => {
-		for (let x = 0; x < thumbnailImageNames.length; x++) {
-			await attemptImageLoad(`${thumbnailImageNames[x]}`, 1);
-		}
-	};
+	useEffect(() => {
+		let isCancelled = false;
+		let timer;
 
-	const attemptImageLoad = async (imageNameWithExtension, attemptNumber) => {
-		try {
-			const res = await fetch(`https://${process.env.REACT_APP_imageCloudfrontDomain}/${imageNameWithExtension}`, { method: "HEAD" });
-
-			if (res.ok) {
-				const newArr = JSON.parse(JSON.stringify(thumbnailImageNamesThatExist.current));
-				newArr.push(imageNameWithExtension);
-				thumbnailImageNamesThatExist.current = newArr;
-				setForceRender(!forceRender);
-			} else {
-				throw "Didn't find image";
+		const poll = async attempt => {
+			const res = await authGet(`http://localhost:3001/dev/getUploadCovers?videoName=${encodeURIComponent(videoName)}`);
+			if (isCancelled) {
+				return;
 			}
-		} catch (e) {
-			if (attemptNumber <= 12) {
-				setTimeout(() => {
-					attemptImageLoad(imageNameWithExtension, attemptNumber + 1);
-				}, 4000);
-			} else {
-				console.log("All 12 attempts have failed for: " + imageNameWithExtension);
-				setHaveAllImagesBeenLoaded(true);
-			}
-		}
-	};
 
-	const selectedThumbnail = url => {
-		setSelectedThumbnailUrl(url);
-		onThumbnailSelected(url);
-	};
+			const found = (res && res.covers) || [];
+			setCovers(found);
+			if (found.length && !hasSelected.current) {
+				hasSelected.current = true;
+				select(found[0].name);
+			}
+
+			if (found.length < 3 && attempt < 15) {
+				timer = setTimeout(() => poll(attempt + 1), 4000);
+			} else {
+				setIsWaiting(false);
+			}
+		};
+
+		poll(1);
+		return () => {
+			isCancelled = true;
+			clearTimeout(timer);
+		};
+	}, [videoName]);
 
 	return (
 		<div>
-			{thumbnailImageNamesThatExist.current.map(name => (
+			{covers.map(cover => (
 				<ThumbnailImage
-					src={`https://${process.env.REACT_APP_imageCloudfrontDomain}/${name}`}
-					key={name}
-					className={selectedThumbnailUrl === name ? "selected-thumbnail" : ""}
-					onClick={() => selectedThumbnail(name)}
+					src={cover.url}
+					alt=""
+					height="140"
+					key={cover.name}
+					className={selected === cover.name ? "selected-thumbnail" : ""}
+					onClick={() => select(cover.name)}
 				/>
 			))}
 
-			{haveAllImagesBeenLoaded || (
+			{isWaiting && (
 				<ThumbnailLoadingPlaceholder>
 					<Spinner animation="grow" size="sm" />
 					<div>Fetching thumbnails</div>

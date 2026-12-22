@@ -4,8 +4,11 @@ const ResponseFactory = require("../utility/factories/ResponseFactory");
 const getVideo = require("../application/videos/get-video");
 const { extractQueryStringParam } = require("../utility/request-helpers");
 const { canOpenByLink } = require("../utility/public-views");
+const { getMedia } = require("../utility/media-links");
 
-const FRONTEND_URL = "https://d1fcubabl0rkm4.cloudfront.net";
+const FRONTEND_URL = process.env.frontendUrl;
+// Chat apps may fetch the preview cover some time after the link is forwarded
+const PREVIEW_LIFETIME_SECONDS = 24 * 60 * 60;
 
 const escapeHtml = (str = "") =>
 	String(str)
@@ -24,9 +27,9 @@ module.exports.shareVideo = async event => {
 		}
 		const title = escapeHtml(video.Title || "Watch Video");
 		const description = escapeHtml(video.Description || "Watch this video on Family Media & Vlog Portal");
-		const imageUrl = video.ThumbnailName
-			? `https://${process.env.imageCloudfrontDomain}/${video.ThumbnailName}`
-			: `${FRONTEND_URL}/logo512.png`;
+		const imageUrl = escapeHtml(video.ThumbnailName
+			? (await getMedia()).imageUrl(video.ThumbnailName, PREVIEW_LIFETIME_SECONDS)
+			: `${FRONTEND_URL}/logo512.png`);
 		const watchUrl = `${FRONTEND_URL}/v/${videoHash}`;
 
 		const html = `<!DOCTYPE html>

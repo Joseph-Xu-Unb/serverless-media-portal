@@ -29,11 +29,18 @@ const toCounts = (video, user) => ({
 	CommentCount: (video.Comments || []).length
 });
 
-const toVideoView = (video, user) => {
+// Signed links, only ever attached to videos the viewer has already been allowed to see
+const toLinks = (video, media) => ({
+	VideoUrl: media.videoUrl(video.VideoFileName),
+	CoverUrl: media.imageUrl(video.ThumbnailName)
+});
+
+const toVideoView = (video, user, media) => {
 	const { Likes, ...rest } = video;
 
 	return {
 		...rest,
+		...toLinks(video, media),
 		...toCounts(video, user),
 		Visibility: getVisibility(video),
 		Comments: toCommentViews(video.Comments, user)
@@ -41,7 +48,8 @@ const toVideoView = (video, user) => {
 };
 
 // What someone who is not signed in receives: no comments, likers or tags
-const toPublicVideo = video => ({
+const toPublicVideo = (video, media) => ({
+	...toLinks(video, media),
 	VideoHash: video.VideoHash,
 	Title: video.Title,
 	Description: video.Description,

@@ -104,8 +104,7 @@ const uploadFileToS3 = async (tmpThumbnailPath, nameOfImageToCreate) => {
 		Bucket: process.env.imageBucketName,
 		Key: nameOfImageToCreate,
 		Body: contents,
-		ContentType: "image/jpg",
-		ACL: "public-read"
+		ContentType: "image/jpeg"
 	};
 
 	const s3 = new S3().GetSdk();

@@ -9,8 +9,6 @@ import { getSavedHashFromLocalStorage } from "../lib/local-storage";
 
 const base = process.env.PUBLIC_URL || "";
 const isWeChat = () => /micromessenger/i.test(navigator.userAgent);
-const imageUrl = name => `https://${process.env.REACT_APP_imageCloudfrontDomain}/${name}`;
-const videoUrl = name => `https://${process.env.REACT_APP_videoCloudfrontDomain}/${name}`;
 
 // Signed-in users swipe through everything they may see; visitors only public videos.
 // A shareable video opened from a link is put at the front.
@@ -264,8 +262,8 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 			{isNear ? (
 				<video
 					ref={player}
-					src={videoUrl(video.VideoFileName)}
-					poster={imageUrl(video.ThumbnailName)}
+					src={video.VideoUrl}
+					poster={video.CoverUrl}
 					preload="auto"
 					loop
 					muted
@@ -278,7 +276,7 @@ function Short({ video, isActive, isNear, isMuted, isSignedIn, isAdmin, updateVi
 					onPause={() => setIsPaused(isActive)}
 				/>
 			) : (
-				<img src={imageUrl(video.ThumbnailName)} alt="" loading="lazy" />
+				<img src={video.CoverUrl} alt="" loading="lazy" />
 			)}
 			{isActive && isPaused && <PlayButton type="button" onClick={togglePlay} aria-label="Play">▶</PlayButton>}
 			<Actions>

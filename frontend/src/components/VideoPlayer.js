@@ -21,13 +21,13 @@ export function VideoPlayer() {
 			preload="metadata"
 			poster={
 				video.ThumbnailName
-					? `https://${process.env.REACT_APP_imageCloudfrontDomain}/${video.ThumbnailName}`
+					? video.CoverUrl
 					: undefined
 			}
 			className={styles["video-player"]}
 			onPlay={addViewCountToVideo}
 		>
-			<source src={`https://${process.env.REACT_APP_videoCloudfrontDomain}/${video.VideoFileName}`} type="video/mp4" />
+			<source src={video.VideoUrl} type="video/mp4" />
 			Sorry, your browser does not support embedded videos.
 		</video>
 	);

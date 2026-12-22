@@ -5,6 +5,8 @@ const listAllVideosForUser = require("../use-cases/videos/list-all-videos-for-us
 const listRandomVideos = require("../use-cases/videos/list-random-videos");
 const { extractQueryStringParam, getUserFromEvent, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
+const { getMedia } = require("../utility/media-links");
+const getUploadCovers = require("../use-cases/videos/get-upload-covers");
 const getVideoUploadUrl = require("../application/videos/get-video-upload-url");
 const addVideo = require("../use-cases/videos/add-video");
 const { toVideoView, toCommentViews, toCounts } = require("../utility/public-views");
@@ -19,8 +21,9 @@ module.exports.listAllVideosForUser = async event => {
 	try {
 		const user = getUserFromEvent(event);
 		const videos = await listAllVideosForUser(user);
+		const media = await getMedia();
 
-		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user)) });
+		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user, media)) });
 	} catch (e) {
 		return handleErrors("Error in listAllVideosForUser", e);
 	}
@@ -32,7 +35,7 @@ module.exports.getVideo = async event => {
 		const user = getUserFromEvent(event);
 		const video = await getVideo(videoHash, user);
 
-		return ResponseFactory.getSuccessResponse({ video: toVideoView(video, user) });
+		return ResponseFactory.getSuccessResponse({ video: toVideoView(video, user, await getMedia()) });
 	} catch (e) {
 		return handleErrors("Error in getVideo", e);
 	}
@@ -45,8 +48,9 @@ module.exports.listRandomVideos = async event => {
 			user,
 			extractQueryStringParam(event, "count") || 5
 		);
+		const media = await getMedia();
 
-		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user)) });
+		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user, media)) });
 	} catch (e) {
 		return handleErrors("Error in listRandomVideos", e);
 	}
@@ -164,5 +168,15 @@ module.exports.setVisibility = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in setVisibility", e);
+	}
+};
+
+module.exports.getUploadCovers = async event => {
+	try {
+		const covers = await getUploadCovers(extractQueryStringParam(event, "videoName"), await getMedia());
+
+		return ResponseFactory.getSuccessResponse({ covers });
+	} catch (e) {
+		return handleErrors("Error in getUploadCovers", e);
 	}
 };

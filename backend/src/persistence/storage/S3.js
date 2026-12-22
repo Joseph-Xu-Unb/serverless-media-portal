@@ -14,12 +14,20 @@ module.exports = class S3 {
 			Bucket: process.env.videoBucketName,
 			Key: fileNameWithExtension,
 			Expires: 300,
-			ContentType: "video/mp4",
-			ACL: "public-read"
+			ContentType: "video/mp4"
 		};
 		const uploadUrl = await this.sdk.getSignedUrlPromise("putObject", s3Params);
 
 		return uploadUrl;
+	}
+
+	async DoesImageExist(key) {
+		try {
+			await this.sdk.headObject({ Bucket: process.env.imageBucketName, Key: key }).promise();
+			return true;
+		} catch {
+			return false;
+		}
 	}
 
 	async DeleteVideo(fileNameWithExtension) {

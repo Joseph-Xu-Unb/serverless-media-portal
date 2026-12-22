@@ -1,6 +1,7 @@
 const registerUser = require("../use-cases/users/register-user");
 const VideoDao = require("../persistence/daos/VideoDao");
 const UserDao = require("../persistence/daos/UserDao");
+const { getMedia } = require("../utility/media-links");
 const isValidUserHash = require("../utility/is-valid-user-hash");
 const { extractQueryStringParam, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
@@ -25,9 +26,10 @@ module.exports.register = async event => {
 module.exports.listPublicVideos = async () => {
 	try {
 		const all = await VideoDao.ListAllVideos();
+		const media = await getMedia();
 		const videos = all
 			.filter(x => getVisibility(x) === "public")
-			.map(toPublicVideo);
+			.map(x => toPublicVideo(x, media));
 
 		return ResponseFactory.getSuccessResponse({ videos });
 	} catch (e) {
@@ -44,7 +46,7 @@ module.exports.getSharedVideo = async event => {
 			return ResponseFactory.getFailureResponse("Video not available");
 		}
 
-		return ResponseFactory.getSuccessResponse({ video: toPublicVideo(video) });
+		return ResponseFactory.getSuccessResponse({ video: toPublicVideo(video, await getMedia()) });
 	} catch (e) {
 		return handleErrors("Error in getSharedVideo", e);
 	}

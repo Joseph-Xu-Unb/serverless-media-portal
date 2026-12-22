@@ -1,0 +1,120 @@
+// An in-memory stand-in for the parts of aws-sdk the back end uses, so tests need no AWS account
+const Module = require("module");
+const crypto = require("crypto");
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+	modulusLength: 2048,
+	privateKeyEncoding: { type: "pkcs8", format: "pem" },
+	publicKeyEncoding: { type: "spki", format: "pem" }
+});
+
+Object.assign(process.env, {
+	userTableName: "users",
+	videoTableName: "videos",
+	tagTableName: "tags",
+	videoBucketName: "video-bucket",
+	imageBucketName: "image-bucket",
+	videoCloudfrontDomain: "v.example.net",
+	imageCloudfrontDomain: "i.example.net",
+	cloudfrontKeyPairId: "KTEST",
+	cloudfrontPrivateKeyParameter: "/test/key",
+	frontendUrl: "https://app.example.net"
+});
+
+const KEYS = { users: "UserHash", videos: "VideoHash", tags: "TagName" };
+const state = { tables: {}, objects: {}, calls: [] };
+const copy = x => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
+const table = name => (state.tables[name] = state.tables[name] || new Map());
+const done = value => ({ promise: async () => (typeof value === "function" ? value() : value) });
+const fail = code => Object.assign(new Error(code), { code });
+
+class DynamoDB {
+	getItem({ TableName, Key }) {
+		return done(() => ({ Item: copy(table(TableName).get(Key[KEYS[TableName]])) }));
+	}
+
+	putItem({ TableName, Item, ConditionExpression }) {
+		return done(() => {
+			const key = Item[KEYS[TableName]];
+			if (ConditionExpression && table(TableName).has(key)) {
+				throw fail("ConditionalCheckFailedException");
+			}
+			table(TableName).set(key, copy(Item));
+			return {};
+		});
+	}
+
+	deleteItem({ TableName, Key }) {
+		return done(() => {
+			table(TableName).delete(Key[KEYS[TableName]]);
+			return {};
+		});
+	}
+
+	scan({ TableName }) {
+		return done(() => {
+			const Items = copy([...table(TableName).values()]);
+			return { Items, Count: Items.length };
+		});
+	}
+}
+DynamoDB.Converter = { marshall: copy, unmarshall: copy };
+
+class S3 {
+	headObject({ Bucket, Key }) {
+		return done(() => {
+			const object = state.objects[`${Bucket}/${Key}`];
+			if (!object) {
+				throw fail("NotFound");
+			}
+			return { ContentLength: object.size };
+		});
+	}
+
+	getObject({ Bucket, Key }) {
+		return done(() => ({ Body: state.objects[`${Bucket}/${Key}`].body }));
+	}
+
+	putObject(params) {
+		return done(() => {
+			state.calls.push(["putObject", params]);
+			state.objects[`${params.Bucket}/${params.Key}`] = { size: 1 };
+			return {};
+		});
+	}
+
+	deleteObject({ Bucket, Key }) {
+		return done(() => {
+			delete state.objects[`${Bucket}/${Key}`];
+			return {};
+		});
+	}
+
+	getSignedUrlPromise(operation, params) {
+		state.calls.push([operation, params]);
+		return Promise.resolve(`https://s3.example.net/${params.Key}`);
+	}
+}
+
+class SSM {
+	getParameter() {
+		return done({ Parameter: { Value: privateKey } });
+	}
+}
+
+const sdk = { DynamoDB, S3, SSM };
+const load = Module._load;
+Module._load = function (request, ...rest) {
+	return request === "aws-sdk" ? sdk : load.call(this, request, ...rest);
+};
+
+const reset = () => {
+	state.tables = {};
+	state.objects = {};
+	state.calls = [];
+};
+
+// Keep handler error logging out of the test output
+console.log = () => {};
+
+module.exports = { sdk, state, table, reset, publicKey, privateKey };
