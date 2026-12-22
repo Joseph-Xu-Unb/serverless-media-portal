@@ -29,5 +29,5 @@ module.exports.getUserFromEvent = event => {
 	if (event && event.requestContext && event.requestContext.authorizer && event.requestContext.authorizer.user) {
 		return JSON.parse(event.requestContext.authorizer.user);
 	}
-	return { Tags: ["Admin"] };
+	throw new Error("No authenticated user on request");
 };
