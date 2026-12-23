@@ -9,8 +9,8 @@ const { canOpenByLink } = require("../utility/access");
 const { getMedia } = require("../utility/media-links");
 
 const FRONTEND_URL = process.env.frontendUrl;
-// Chat apps may fetch the preview cover some time after the link is forwarded
-const PREVIEW_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
+// Chat apps may fetch or re-forward the preview cover weeks after it was first shared
+const PREVIEW_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
 
 const escapeHtml = (str = "") =>
 	String(str)
@@ -59,9 +59,7 @@ module.exports.shareVideo = async event => {
   <script>window.location.replace(${JSON.stringify(watchUrl)});</script>
 </head>
 <body style="margin:0;background:#000;color:#fff;font-family:sans-serif;">
-  <div style="position:absolute;left:-9999px;top:-9999px;width:360px;height:360px;overflow:hidden;">
-    <img src="${imageUrl}" width="360" height="360" alt="${title}" />
-  </div>
+  <img src="${imageUrl}" width="320" height="320" alt="${title}" style="position:fixed;top:0;left:0;width:320px;height:320px;opacity:0.01;pointer-events:none;" />
   <noscript>
     <p style="padding:24px;text-align:center;"><a href="${escapeHtml(watchUrl)}" style="color:#fff;">点击观看：${title}</a></p>
   </noscript>

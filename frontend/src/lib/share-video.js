@@ -40,20 +40,18 @@ export const syncWeChatMeta = video => {
 	upsertMeta("itemprop", "image", cover);
 
 	if (cover) {
-		let wrap = document.getElementById("wechat-share-thumb");
-		if (!wrap) {
-			wrap = document.createElement("div");
-			wrap.id = "wechat-share-thumb";
-			wrap.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:360px;height:360px;overflow:hidden;pointer-events:none;";
-			const img = document.createElement("img");
-			img.width = 360;
-			img.height = 360;
+		let img = document.getElementById("wechat-share-thumb");
+		if (!img) {
+			img = document.createElement("img");
+			img.id = "wechat-share-thumb";
+			img.width = 320;
+			img.height = 320;
 			img.alt = "";
-			wrap.appendChild(img);
-			document.body.insertBefore(wrap, document.body.firstChild);
+			// Kept in-viewport with near-zero opacity so WeChat's client-side forwarder always picks it up
+			img.style.cssText = "position:fixed;top:0;left:0;width:320px;height:320px;opacity:0.01;pointer-events:none;z-index:-1;";
+			document.body.insertBefore(img, document.body.firstChild);
 		}
-		const img = wrap.querySelector("img");
-		if (img && img.src !== cover) {
+		if (img.src !== cover) {
 			img.src = cover;
 		}
 	}
