@@ -164,7 +164,12 @@ export default function Shorts() {
 	};
 
 	const goBack = () => {
-		if (window.history.length > 1) {
+		// Only go back in browser history when the user navigated here from within the app;
+		// external entries (e.g. WeChat share/warning redirect) have idx === 0 and should go to Home.
+		const canGoBackInApp = window.history.state
+			&& typeof window.history.state.idx === "number"
+			&& window.history.state.idx > 0;
+		if (canGoBackInApp) {
 			navigate(-1);
 		} else {
 			navigate("/");
