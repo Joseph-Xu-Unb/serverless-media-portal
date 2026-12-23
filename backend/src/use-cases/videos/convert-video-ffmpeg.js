@@ -18,6 +18,27 @@ const getDurationSeconds = videoPath => {
 	return seconds ? Math.max(1, Math.round(seconds)) : 1;
 };
 
+// iPhone iOS 18+ .mov files include an extra Apple Spatial Audio (apac) track that older FFmpeg
+// cannot decode, alongside a standard AAC track. Pick the first decodable audio stream explicitly.
+const findDecodableAudioStream = videoPath => {
+	const res = spawnSync(ffprobePath(), [
+		"-v", "error",
+		"-select_streams", "a",
+		"-show_entries", "stream=index,codec_name",
+		"-of", "json",
+		videoPath
+	], { encoding: "utf8" });
+
+	try {
+		const parsed = JSON.parse(res.stdout || "{}");
+		const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
+		const usable = streams.find(s => s.codec_name && s.codec_name !== "none" && s.codec_name !== "unknown" && s.codec_name !== "apac");
+		return usable ? usable.index : null;
+	} catch {
+		return null;
+	}
+};
+
 const downloadToFile = (s3, bucket, key, destPath) => new Promise((resolve, reject) => {
 	const out = fs.createWriteStream(destPath);
 	s3.getObject({ Bucket: bucket, Key: key })
@@ -27,6 +48,36 @@ const downloadToFile = (s3, bucket, key, destPath) => new Promise((resolve, reje
 		.on("error", reject)
 		.on("finish", resolve);
 });
+
+const runFfmpeg = (inputPath, outputPath, audioStreamIndex) => {
+	const args = [
+		"-y",
+		"-i", inputPath,
+		"-map", "0:v:0"
+	];
+
+	if (audioStreamIndex !== null) {
+		args.push("-map", `0:${audioStreamIndex}`);
+	}
+
+	args.push(
+		"-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+		"-c:v", "libx264",
+		"-preset", "veryfast",
+		"-crf", "23",
+		"-pix_fmt", "yuv420p"
+	);
+
+	if (audioStreamIndex !== null) {
+		args.push("-c:a", "aac", "-b:a", "96k");
+	} else {
+		args.push("-an");
+	}
+
+	args.push("-movflags", "+faststart", outputPath);
+
+	return spawnSync(ffmpegPath(), args, { encoding: "utf8" });
+};
 
 module.exports = async ({ videoHash, uploadKey }) => {
 	const video = videoHash && await getVideo(videoHash);
@@ -43,19 +94,13 @@ module.exports = async ({ videoHash, uploadKey }) => {
 	try {
 		await downloadToFile(s3, process.env.uploadBucketName, uploadKey, inputPath);
 
-		const res = spawnSync(ffmpegPath(), [
-			"-y",
-			"-i", inputPath,
-			"-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-			"-c:v", "libx264",
-			"-preset", "veryfast",
-			"-crf", "23",
-			"-pix_fmt", "yuv420p",
-			"-c:a", "aac",
-			"-b:a", "96k",
-			"-movflags", "+faststart",
-			outputPath
-		], { encoding: "utf8" });
+		const audioIndex = findDecodableAudioStream(inputPath);
+		let res = runFfmpeg(inputPath, outputPath, audioIndex);
+
+		// If the chosen audio track still fails to decode, retry without audio so the video is never lost
+		if ((res.status !== 0 || !fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) && audioIndex !== null) {
+			res = runFfmpeg(inputPath, outputPath, null);
+		}
 
 		if (res.status !== 0 || !fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {
 			throw new Error(`ffmpeg failed (${res.status}): ${(res.stderr || "").slice(-500)}`);
