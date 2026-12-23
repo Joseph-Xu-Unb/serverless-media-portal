@@ -52,6 +52,8 @@ const downloadToFile = (s3, bucket, key, destPath) => new Promise((resolve, reje
 const runFfmpeg = (inputPath, outputPath, audioStreamIndex) => {
 	const args = [
 		"-y",
+		"-err_detect", "ignore_err",
+		"-fflags", "+genpts",
 		"-i", inputPath,
 		"-map", "0:v:0"
 	];
@@ -63,18 +65,21 @@ const runFfmpeg = (inputPath, outputPath, audioStreamIndex) => {
 	args.push(
 		"-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
 		"-c:v", "libx264",
+		"-profile:v", "main",
+		"-level", "4.0",
 		"-preset", "veryfast",
 		"-crf", "23",
 		"-pix_fmt", "yuv420p"
 	);
 
 	if (audioStreamIndex !== null) {
-		args.push("-c:a", "aac", "-b:a", "96k");
+		// Downmix surround (5.1/7.1) to stereo 48kHz AAC for universal mobile/WeChat playback
+		args.push("-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "128k");
 	} else {
 		args.push("-an");
 	}
 
-	args.push("-movflags", "+faststart", outputPath);
+	args.push("-max_muxing_queue_size", "1024", "-movflags", "+faststart", outputPath);
 
 	return spawnSync(ffmpegPath(), args, { encoding: "utf8" });
 };

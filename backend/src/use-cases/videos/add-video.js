@@ -9,7 +9,7 @@ const limits = require("../../utility/upload-limits");
 const { consume, DAY } = require("../../utility/rate-limit");
 const { isAdmin, VISIBILITIES } = require("../../utility/access");
 
-const UPLOAD_KEY = /^uploads\/([A-Za-z0-9]+)\/([A-Za-z0-9]{11})\.(mp4|mov)$/;
+const UPLOAD_KEY = /^uploads\/([A-Za-z0-9]+)\/([A-Za-z0-9]{11})\.(mp4|mov|m4v|mkv|webm|avi|wmv|flv|3gp|3g2|ts|m2ts|mpeg|mpg|ogv)$/;
 
 // Called once the browser has finished uploading: records the video and starts converting it
 module.exports = async (formData, user) => {

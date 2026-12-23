@@ -172,7 +172,7 @@ export default function Post() {
 			<Form onSubmit={post}>
 				<Form.Group>
 					{/* Without "capture", phones offer both the camera and the library */}
-					<Form.File id="video" accept="video/mp4,video/quicktime,.mp4,.mov" onChange={chooseFile}
+					<Form.File id="video" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi,.wmv,.flv,.3gp,.3g2,.ts,.m2ts,.mpeg,.mpg,.ogv" onChange={chooseFile}
 						label="Film or choose a video" disabled={progress !== null} required />
 					<Form.Text muted>
 						Up to {me.MaxUploadBytes / 1024 / 1024} MB

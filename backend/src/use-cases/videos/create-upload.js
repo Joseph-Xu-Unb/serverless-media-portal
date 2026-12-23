@@ -4,13 +4,30 @@ const limits = require("../../utility/upload-limits");
 const { consume, used, DAY } = require("../../utility/rate-limit");
 const { isAdmin } = require("../../utility/access");
 
-const CONTENT_TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime" };
+const CONTENT_TYPES = {
+	".mp4": "video/mp4",
+	".mov": "video/quicktime",
+	".m4v": "video/x-m4v",
+	".mkv": "video/x-matroska",
+	".webm": "video/webm",
+	".avi": "video/x-msvideo",
+	".wmv": "video/x-ms-wmv",
+	".flv": "video/x-flv",
+	".3gp": "video/3gpp",
+	".3g2": "video/3gpp2",
+	".ts": "video/mp2t",
+	".m2ts": "video/mp2t",
+	".mpeg": "video/mpeg",
+	".mpg": "video/mpeg",
+	".ogv": "video/ogg"
+};
 
 module.exports = async ({ fileName, fileSize }, user) => {
-	const extension = (String(fileName || "").toLowerCase().match(/\.(mp4|mov)$/) || [])[0];
+	const match = String(fileName || "").toLowerCase().match(/(\.[a-z0-9]+)$/);
+	const extension = match && Object.prototype.hasOwnProperty.call(CONTENT_TYPES, match[1]) ? match[1] : null;
 
 	if (!extension) {
-		throw new Error("Please choose an .mp4 or .mov video");
+		throw new Error("Unsupported video format. Please choose MP4, MOV, MKV, WebM, AVI, WMV, FLV, 3GP, TS, or MPEG.");
 	}
 	if (!user.UserId) {
 		throw new Error("This account isn't set up for posting yet");
