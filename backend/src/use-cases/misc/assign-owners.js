@@ -33,7 +33,11 @@ module.exports = async () => {
 	for (const video of await VideoDao.ListAllVideos()) {
 		// Videos taken down with a removed member stay where they are
 		if (!video.OwnerId || (!ids.has(video.OwnerId) && !video.OwnerBlocked)) {
-			await changeVideo(video.VideoHash, () => ({ OwnerId: owner.UserId }));
+			await changeVideo(video.VideoHash, latest => {
+				const rawTitle = typeof latest.Title === "string" ? latest.Title.trim() : "";
+				const Title = rawTitle ? rawTitle.slice(0, 50) : "Untitled";
+				return { OwnerId: owner.UserId, Title };
+			});
 		}
 	}
 };
