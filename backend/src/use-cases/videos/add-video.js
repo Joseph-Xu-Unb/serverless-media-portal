@@ -1,3 +1,4 @@
+const AWS = require("aws-sdk");
 const addVideo = require("../../application/videos/add-video");
 const getVideo = require("../../application/videos/get-video");
 const VideoModel = require("../../persistence/entity-models/VideoModel");
@@ -73,8 +74,17 @@ module.exports = async (formData, user) => {
 			metadata: { videoHash, mode: "new" }
 		});
 	} catch (e) {
-		await addVideo(new VideoModel({ ...video, Status: "failed" }));
-		throw e;
+		const msg = `${e && e.code ? e.code : ""} ${e && e.message ? e.message : ""}`;
+		if (process.env.convertVideoFunctionName && /SubscriptionRequired|needs a subscription|AccessDenied/i.test(msg)) {
+			await new AWS.Lambda().invoke({
+				FunctionName: process.env.convertVideoFunctionName,
+				InvocationType: "Event",
+				Payload: JSON.stringify({ videoHash, uploadKey })
+			}).promise();
+		} else {
+			await addVideo(new VideoModel({ ...video, Status: "failed" }));
+			throw e;
+		}
 	}
 
 	return videoHash;

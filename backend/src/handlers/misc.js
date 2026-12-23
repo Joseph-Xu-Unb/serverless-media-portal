@@ -1,4 +1,5 @@
 const finishConversion = require("../use-cases/videos/finish-conversion");
+const convertVideoFfmpeg = require("../use-cases/videos/convert-video-ffmpeg");
 const convertExistingVideos = require("../use-cases/videos/convert-existing-videos");
 const runAfterDeploy = require("../use-cases/misc/run-after-deploy");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
@@ -76,6 +77,10 @@ module.exports.handshake = async () => {
 
 module.exports.onVideoConverted = async event => {
 	await finishConversion(event.detail);
+};
+
+module.exports.convertVideo = async event => {
+	await convertVideoFfmpeg(event);
 };
 
 module.exports.convertExistingVideos = async event => convertExistingVideos(event);

@@ -34,6 +34,7 @@ provider:
     uploadBucketName: !Ref UploadBucket
     mediaConvertRoleArn: !GetAtt MediaConvertRole.Arn
     mediaConvertTag: ${self:service}-${self:provider.stage}
+    convertVideoFunctionName: ${self:service}-${self:provider.stage}-convertVideo
     videoTableName: !Join [ "", [ "smp_Videos-", '${self:custom.options.stage}']]
     userTableName: !Join [ "", [ "smp_Users-", '${self:custom.options.stage}']]
     tagTableName: !Join [ "", [ "smp_Tags-", '${self:custom.options.stage}']]
@@ -86,6 +87,11 @@ provider:
       Action:
        - mediaconvert:CreateJob
       Resource: "*"
+    - Effect: "Allow"
+      Action:
+       - lambda:InvokeFunction
+      Resource:
+        - !Join [ "", [ "arn:aws:lambda:${self:provider.region}:", !Ref "AWS::AccountId", ":function:${self:service}-${self:provider.stage}-convertVideo" ]]
     - Effect: "Allow"
       Action:
        - iam:PassRole
@@ -903,6 +909,14 @@ functions:
             type: request
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  convertVideo:
+    ephemeralStorageSize: 2048
+    handler: src/handlers/misc.convertVideo
+    description: Converts uploaded video with FFmpeg when MediaConvert is unavailable
+    memorySize: 3008
+    timeout: 300
+    layers:
+      - ${self:custom.options.ffmpegLayerArn}
   onVideoConverted:
     ephemeralStorageSize: 2048
     handler: src/handlers/misc.onVideoConverted
