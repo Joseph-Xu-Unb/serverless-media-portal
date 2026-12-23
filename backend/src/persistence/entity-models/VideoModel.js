@@ -12,8 +12,8 @@ module.exports = class VideoModel {
 			throw new Error("No video data provided");
 		}
 
-		if (typeof data.Title !== "string" || data.Title.length <= 0 || data.Title.length > 50) {
-			throw new Error("A valid title with max 50 chars must be provided");
+		if (typeof data.Title !== "string" || data.Title.length <= 0 || data.Title.length > 200) {
+			throw new Error("A valid title with max 200 chars must be provided");
 		}
 
 		if (!data.ViewCount) {

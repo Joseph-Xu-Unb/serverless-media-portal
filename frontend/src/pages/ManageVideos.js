@@ -452,7 +452,7 @@ export default function ManageVideos() {
 						<form onSubmit={saveEdit}>
 							<Field>
 								<label htmlFor="mv-title">标题</label>
-								<input id="mv-title" type="text" maxLength="100" value={editing.Title}
+								<input id="mv-title" type="text" maxLength="200" value={editing.Title}
 									onChange={e => setEditing({ ...editing, Title: e.target.value })} required />
 							</Field>
 							<Field>
