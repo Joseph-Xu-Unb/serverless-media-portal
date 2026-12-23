@@ -33,7 +33,7 @@ module.exports.shareVideo = async event => {
 			? (await getMedia()).imageUrl(video.ThumbnailName, PREVIEW_LIFETIME_SECONDS)
 			: `${FRONTEND_URL}/logo512.png`);
 		const watchUrl = `${FRONTEND_URL}/v/${videoHash}`;
-		const shareUrl = escapeHtml(`${process.env.apiGatewayUrl}share?videoHash=${encodeURIComponent(videoHash)}`);
+		const shareUrl = escapeHtml(`${FRONTEND_URL}/share?videoHash=${encodeURIComponent(videoHash)}`);
 
 		const html = `<!DOCTYPE html>
 <html lang="zh-CN">

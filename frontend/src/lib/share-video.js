@@ -1,15 +1,11 @@
-const base = process.env.PUBLIC_URL || "";
-const API_GATEWAY = process.env.REACT_APP_apiGatewayUrl || "";
+const SHARE_ORIGIN = process.env.REACT_APP_shareOrigin || "https://cicdevops.xyz";
 
 export const isWeChatBrowser = () => /micromessenger/i.test(navigator.userAgent || "");
 
-// Returns the server-rendered Open Graph link so WeChat / chat apps render the video thumbnail card
+// Returns the server-rendered Open Graph link on cicdevops.xyz so WeChat renders the video thumbnail card
 export const getShareUrl = videoHash => {
-	if (API_GATEWAY) {
-		const normalized = API_GATEWAY.endsWith("/") ? API_GATEWAY : `${API_GATEWAY}/`;
-		return `${normalized}share?videoHash=${encodeURIComponent(videoHash)}`;
-	}
-	return `${window.location.origin}${base}/v/${videoHash}`;
+	const origin = SHARE_ORIGIN.replace(/\/+$/, "");
+	return `${origin}/share?videoHash=${encodeURIComponent(videoHash)}`;
 };
 
 const upsertMeta = (attr, key, content) => {
