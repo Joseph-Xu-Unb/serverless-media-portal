@@ -42,7 +42,7 @@ export default function WeChatShareOverlay({ video, onClose }) {
 
 			<GuideContent onClick={e => e.stopPropagation()}>
 				<GuideTitle>点击右上角「···」转发给微信好友</GuideTitle>
-				<GuideSub>选择「转发给朋友」或「分享到朋友圈」，卡片会自动显示视频封面</GuideSub>
+				<GuideSub>请直接点右上角「···」选择「转发给朋友」或「分享到朋友圈」（在聊天框直接粘贴网址只会显示纯文本）</GuideSub>
 
 				<CardPreview>
 					<CardText>
@@ -54,7 +54,7 @@ export default function WeChatShareOverlay({ video, onClose }) {
 
 				<BtnRow>
 					<CopyBtn type="button" onClick={copyCardLink}>
-						{copied ? "✓ 已复制封面分享链接" : "复制带封面分享链接"}
+						{copied ? "✓ 已复制链接" : "复制视频链接（用于浏览器/其他App）"}
 					</CopyBtn>
 					<CloseBtn type="button" onClick={onClose}>我知道了</CloseBtn>
 				</BtnRow>
