@@ -7,6 +7,7 @@ import ManageVideoSheet from "../components/ManageVideoSheet";
 import { authPost } from "../lib/auth-fetch";
 import loadProfile from "../lib/load-profile";
 import uploadFile from "../lib/upload-file";
+import getMe from "../lib/get-me";
 
 const base = process.env.PUBLIC_URL || "";
 
@@ -26,11 +27,13 @@ export default function Profile() {
 	const [isEditing, setIsEditing] = useState(false);
 	const [bio, setBio] = useState("");
 	const [error, setError] = useState("");
+	const [me, setMe] = useState(null);
 
 	const load = async () => setData(await loadProfile(userId));
 
 	useEffect(() => {
 		load();
+		getMe().then(setMe);
 	}, [userId]);
 
 	const save = async body => {
@@ -41,6 +44,21 @@ export default function Profile() {
 			await load();
 		} else {
 			setError((res && res.message) || "Couldn't save.");
+		}
+	};
+
+	const toggleSubscribe = async () => {
+		if (!data || !data.profile || data.profile.IsMe) {
+			return;
+		}
+		const next = !data.profile.IsSubscribed;
+		setData(prev => ({ ...prev, profile: { ...prev.profile, IsSubscribed: next } }));
+		const res = await authPost("http://localhost:3001/dev/toggleSubscription", {
+			TargetUserId: data.profile.UserId,
+			Subscribed: next
+		});
+		if (!res || !res.success) {
+			setData(prev => ({ ...prev, profile: { ...prev.profile, IsSubscribed: !next } }));
 		}
 	};
 
@@ -90,9 +108,41 @@ export default function Profile() {
 				{profile.Bio && !isEditing && <div>{profile.Bio}</div>}
 
 				{profile.IsMe && !isEditing && (
-					<div>
-						<Button variant="outline-secondary" size="sm" className="mt-2"
-							onClick={() => { setBio(profile.Bio); setIsEditing(true); }}>Edit profile</Button>
+					<div className="mt-2" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
+						{me && (
+							<span style={{
+								width: "100%",
+								marginBottom: 4,
+								fontSize: 12,
+								fontWeight: 700,
+								color: me.IsAdmin ? "#ff0000" : "#606060"
+							}}>
+								{me.IsAdmin ? "● 管理员账号" : "● 普通账号"}
+							</span>
+						)}
+						<a className="btn btn-sm btn-dark" href={`${base}/post`}>＋ 发布视频</a>
+						<a className="btn btn-sm btn-outline-secondary" href={`${base}/manage`}>🎬 视频管理</a>
+						<a className="btn btn-sm btn-outline-secondary" href={`${base}/playlists`}>📋 播放列表</a>
+						{me && me.IsAdmin && (
+							<>
+								<a className="btn btn-sm btn-outline-danger" href={`${base}/moderation`}>🛡️ 审核</a>
+								<a className="btn btn-sm btn-outline-danger" href={`${base}/settings`}>⚙️ 设置</a>
+							</>
+						)}
+						<Button variant="outline-secondary" size="sm"
+							onClick={() => { setBio(profile.Bio); setIsEditing(true); }}>编辑资料</Button>
+					</div>
+				)}
+				{!profile.IsMe && data.isSignedIn && (
+					<div className="mt-2">
+						<Button
+							size="sm"
+							variant={profile.IsSubscribed ? "secondary" : "dark"}
+							style={{ borderRadius: 999, padding: "5px 18px", fontWeight: 600 }}
+							onClick={toggleSubscribe}
+						>
+							{profile.IsSubscribed ? "已订阅" : "订阅"}
+						</Button>
 					</div>
 				)}
 				{isEditing && (

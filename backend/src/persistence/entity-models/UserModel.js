@@ -1,6 +1,6 @@
 const getRandomString = require("../../utility/get-random-string");
 
-const OPTIONAL_FIELDS = ["EmailVerified", "Blocked", "Bio", "PhotoName", "TermsAcceptedOn"];
+const OPTIONAL_FIELDS = ["EmailVerified", "Blocked", "Bio", "PhotoName", "TermsAcceptedOn", "Subscriptions", "Playlists"];
 
 module.exports = class UserModel {
 	constructor(data) {

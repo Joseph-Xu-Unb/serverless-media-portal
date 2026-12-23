@@ -728,6 +728,90 @@ functions:
             type: request
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  toggleSubscription:
+    handler: src/handlers/users.toggleSubscription
+    events:
+      - http:
+          path: /toggleSubscription
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  listSubscriptions:
+    handler: src/handlers/users.listSubscriptions
+    events:
+      - http:
+          path: /listSubscriptions
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  listPlaylists:
+    handler: src/handlers/users.listPlaylists
+    events:
+      - http:
+          path: /listPlaylists
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  createPlaylist:
+    handler: src/handlers/users.createPlaylist
+    events:
+      - http:
+          path: /createPlaylist
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  deletePlaylist:
+    handler: src/handlers/users.deletePlaylist
+    events:
+      - http:
+          path: /deletePlaylist
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  togglePlaylistVideo:
+    handler: src/handlers/users.togglePlaylistVideo
+    events:
+      - http:
+          path: /togglePlaylistVideo
+          method: post
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
+  listManageableVideos:
+    handler: src/handlers/videos.listManageableVideos
+    events:
+      - http:
+          path: /listManageableVideos
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
   updateProfile:
     handler: src/handlers/users.updateProfile
     events:

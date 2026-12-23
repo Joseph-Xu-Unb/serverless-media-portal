@@ -74,14 +74,14 @@ test("members can't change each other's videos", async () => {
 	assert.strictEqual(stored(VideoHash), undefined);
 });
 
-test("members get two videos a day, 50 MB each, after verifying email", async () => {
+test("members get two videos a day, 50 MB each, without verifying email", async () => {
 	const { admin, ann, bob } = setup();
 
 	assert.match((await post(ann, {}, 51 * 1024 * 1024)).message, /too big/);
 	assert.strictEqual((await post(ann)).success, true);
 	assert.strictEqual((await post(ann)).success, true);
 	assert.strictEqual((await post(ann)).success, false);
-	assert.strictEqual((await post({ ...bob, EmailVerified: false })).success, false);
+	assert.strictEqual((await post({ ...bob, EmailVerified: false })).success, true);
 	for (let x = 0; x < 3; x += 1) {
 		assert.strictEqual((await post(admin, {}, 100 * 1024 * 1024)).success, true);
 	}
@@ -260,4 +260,67 @@ test("an upload can't be used a second time, and text fields must be text", asyn
 		const video = { VideoHash: "ann00000000", Title: "t", VideoDate: "2026-01-01", ...change };
 		assert.strictEqual((await call(videos.editVideo, admin, { video })).success, false);
 	}
+});
+
+test("members can subscribe to channels and see their videos in subscriptions", async () => {
+	const { ann, bob } = setup();
+	addVideo({ VideoHash: "ann00000000", OwnerId: "ann", Visibility: "public" });
+	addVideo({ VideoHash: "prv00000000", OwnerId: "ann", Visibility: "private" });
+
+	assert.strictEqual((await call(users.toggleSubscription, bob, { TargetUserId: "bob", Subscribed: true })).success, false);
+
+	const subRes = await call(users.toggleSubscription, bob, { TargetUserId: "ann", Subscribed: true });
+	assert.strictEqual(subRes.success, true);
+	assert.strictEqual(subRes.Subscribed, true);
+
+	const updatedBob = fake.table("users").get(bob.UserHash);
+	const listRes = await call(users.listSubscriptions, updatedBob);
+	assert.strictEqual(listRes.success, true);
+	assert.deepStrictEqual(listRes.channels.map(c => c.UserId), ["ann"]);
+	assert.deepStrictEqual(listRes.videos.map(v => v.VideoHash), ["ann00000000"]);
+	assert.strictEqual(listRes.videos[0].IsSubscribed, true);
+
+	const unsubRes = await call(users.toggleSubscription, updatedBob, { TargetUserId: "ann", Subscribed: false });
+	assert.strictEqual(unsubRes.success, true);
+	assert.strictEqual(unsubRes.Subscribed, false);
+});
+
+test("members can create playlists, save viewable videos, and delete playlists", async () => {
+	const { ann, bob } = setup();
+	addVideo({ VideoHash: "pub00000000", OwnerId: "ann", Visibility: "public" });
+	addVideo({ VideoHash: "prv00000000", OwnerId: "ann", Visibility: "private" });
+
+	const created = await call(users.createPlaylist, bob, { Name: "My Favorites", VideoHash: "pub00000000" });
+	assert.strictEqual(created.success, true);
+	const plId = created.playlist.PlaylistId;
+	assert.deepStrictEqual(created.playlist.VideoHashes, ["pub00000000"]);
+
+	// Cannot add someone else's private video
+	const denied = await call(users.togglePlaylistVideo, bob, { PlaylistId: plId, VideoHash: "prv00000000", Included: true });
+	assert.strictEqual(denied.success, false);
+
+	const listed = await call(users.listPlaylists, bob);
+	assert.strictEqual(listed.success, true);
+	assert.strictEqual(listed.playlists.length, 1);
+	assert.deepStrictEqual(listed.playlists[0].VideoHashes, ["pub00000000"]);
+
+	const removedVid = await call(users.togglePlaylistVideo, bob, { PlaylistId: plId, VideoHash: "pub00000000", Included: false });
+	assert.strictEqual(removedVid.success, true);
+	assert.deepStrictEqual(removedVid.playlist.VideoHashes, []);
+
+	const deleted = await call(users.deletePlaylist, bob, { PlaylistId: plId });
+	assert.strictEqual(deleted.success, true);
+	assert.strictEqual((await call(users.listPlaylists, bob)).playlists.length, 0);
+});
+
+test("listManageableVideos gives members their own videos and admins all videos", async () => {
+	const { admin, ann, bob } = setup();
+	addVideo({ VideoHash: "ann00000000", OwnerId: "ann", Visibility: "private", Status: "processing" });
+	addVideo({ VideoHash: "bob00000000", OwnerId: "bob", Visibility: "public" });
+
+	const annVideos = (await call(videos.listManageableVideos, ann)).videos.map(v => v.VideoHash);
+	assert.deepStrictEqual(annVideos, ["ann00000000"]);
+
+	const adminVideos = (await call(videos.listManageableVideos, admin)).videos.map(v => v.VideoHash).sort();
+	assert.deepStrictEqual(adminVideos, ["ann00000000", "bob00000000"]);
 });

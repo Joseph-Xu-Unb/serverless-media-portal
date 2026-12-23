@@ -58,11 +58,10 @@ module.exports = async (formData, user) => {
 	});
 
 	// Taken last, so a mistake in the form doesn't use up one of the day's videos
-	if (!admin && (!user.EmailVerified
-		|| size > limits.MEMBER_MAX_BYTES
+	if (!admin && (size > limits.MEMBER_MAX_BYTES
 		|| !await consume("upload", user.UserId, limits.MEMBER_VIDEOS_PER_DAY, DAY))) {
 		await s3.Delete(process.env.uploadBucketName, uploadKey);
-		throw new Error(`You can post ${limits.MEMBER_VIDEOS_PER_DAY} videos a day, up to 50 MB each, once your email is verified`);
+		throw new Error(`You can post ${limits.MEMBER_VIDEOS_PER_DAY} videos a day, up to 50 MB each`);
 	}
 
 	await addVideo(video);

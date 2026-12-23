@@ -1,221 +1,270 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 import SpinnerCentered from "../components/SpinnerCentered";
-import VideoThumbnail from "../components/VideoThumbnail";
 import { authGet } from "../lib/auth-fetch";
-import convertSecondsToMinutes from "../lib/convert-seconds-to-minutes";
+import { CompassIcon, KebabIcon, ShortsBrandIcon } from "../components/YouTubeIcons";
+import PlaylistSheet from "../components/PlaylistSheet";
+
+const base = process.env.PUBLIC_URL || "";
 
 const PageWrapper = styled.div`
-	max-width: 1400px;
-	margin: 0 auto;
-	padding: 1.75rem 1.25rem 3rem;
+	padding: 0 0 24px;
 `;
 
-const FeaturedBanner = styled.div`
-	position: relative;
-	display: grid;
-	grid-template-columns: 1.2fr 1fr;
-	gap: 1.5rem;
-	background: var(--bg-surface);
-	border: 1px solid var(--border-color);
-	border-radius: 16px;
-	overflow: hidden;
-	box-shadow: var(--card-shadow);
-	margin-bottom: 2rem;
-
-	@media (max-width: 900px) {
-		grid-template-columns: 1fr;
-	}
-`;
-
-const FeaturedThumb = styled.div`
-	position: relative;
-	background: #000;
-	aspect-ratio: 16 / 9;
-
-	img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-`;
-
-const FeaturedBadge = styled.span`
-	position: absolute;
-	top: 12px;
-	left: 12px;
-	background: var(--accent);
-	color: #fff;
-	font-size: 0.75rem;
-	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	padding: 4px 10px;
-	border-radius: 999px;
-`;
-
-const FeaturedContent = styled.div`
+const ChipsBar = styled.div`
 	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	padding: 1.5rem 1.5rem 1.5rem 0.5rem;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 14px 12px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
 
-	@media (max-width: 900px) {
-		padding: 0 1.25rem 1.5rem;
+	&::-webkit-scrollbar {
+		display: none;
 	}
 `;
 
-const FeaturedTitle = styled.h1`
-	font-size: 1.6rem;
-	font-weight: 700;
-	color: var(--text-primary);
-	margin: 0 0 0.5rem;
-	letter-spacing: -0.02em;
-`;
-
-const FeaturedMeta = styled.div`
-	font-size: 0.85rem;
-	color: var(--text-muted);
-	margin-bottom: 0.75rem;
-`;
-
-const FeaturedDesc = styled.p`
-	font-size: 0.95rem;
-	color: var(--text-secondary);
-	margin: 0 0 1.25rem;
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-`;
-
-const WatchButton = styled(Link)`
-	display: inline-block;
-	align-self: flex-start;
-	background: var(--accent);
-	color: #fff;
-	font-weight: 600;
-	font-size: 0.9rem;
-	padding: 0.6rem 1.25rem;
+const ExploreBtn = styled.button`
+	flex-shrink: 0;
+	height: 32px;
+	padding: 0 11px;
+	border: 0;
 	border-radius: 8px;
-	text-decoration: none;
-	transition: background 0.2s ease;
-
-	&:hover {
-		background: var(--accent-hover);
-		color: #fff;
-		text-decoration: none;
-	}
+	background: var(--bg-elevated);
+	color: var(--text-primary);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
 `;
 
-const ControlsBar = styled.div`
+const Chip = styled.button`
+	flex-shrink: 0;
+	height: 32px;
+	padding: 0 13px;
+	border: 0;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: ${props => (props.active ? 600 : 500)};
+	background: ${props => (props.active ? "var(--chip-active-bg)" : "var(--bg-elevated)")};
+	color: ${props => (props.active ? "var(--chip-active-text)" : "var(--text-primary)")};
+	cursor: pointer;
+	white-space: nowrap;
+	transition: background 0.15s ease;
+`;
+
+const SectionHeader = styled.div`
 	display: flex;
-	flex-wrap: wrap;
-	gap: 1rem;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 1.25rem;
+	padding: 6px 14px 12px;
 `;
 
-const SearchInput = styled.input`
-	flex: 1;
-	min-width: 240px;
-	max-width: 400px;
-	padding: 0.55rem 0.9rem;
-	border-radius: 8px;
-	border: 1px solid var(--border-color);
-	background: var(--bg-surface);
-	color: var(--text-primary);
-	font-size: 0.925rem;
-
-	&:focus {
-		outline: none;
-		border-color: var(--accent);
-	}
-`;
-
-const TagRow = styled.div`
+const SectionTitle = styled.div`
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-`;
-
-const TagPill = styled.button`
-	padding: 0.35rem 0.8rem;
-	border-radius: 999px;
-	font-size: 0.8rem;
-	font-weight: 600;
-	cursor: pointer;
-	border: 1px solid ${(props) => (props.active ? "var(--accent)" : "var(--border-color)")};
-	background: ${(props) => (props.active ? "var(--accent)" : "var(--bg-surface)")};
-	color: ${(props) => (props.active ? "#fff" : "var(--text-secondary)")};
-	transition: all 0.15s ease;
-
-	&:hover {
-		border-color: var(--accent);
-	}
-`;
-
-const HeaderRow = styled.div`
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	margin-bottom: 1.25rem;
-	padding-bottom: 0.75rem;
-	border-bottom: 1px solid var(--border-color);
-`;
-
-const PageTitle = styled.h2`
-	font-size: 1.35rem;
+	align-items: center;
+	gap: 8px;
+	font-size: 20px;
 	font-weight: 700;
-	margin: 0;
 	color: var(--text-primary);
 	letter-spacing: -0.02em;
 `;
 
-const VideoCount = styled.span`
-	font-size: 0.875rem;
-	color: var(--text-muted);
+const MenuButton = styled.button`
+	width: 34px;
+	height: 34px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-primary);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--bg-elevated);
+	}
 `;
 
-const VideoGrid = styled.div`
+const ShortsGrid = styled.div`
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-	gap: 1.5rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	padding: 0 14px;
+
+	@media (min-width: 640px) {
+		grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+		gap: 14px;
+	}
+`;
+
+const Card = styled.div`
+	position: relative;
+	aspect-ratio: 9 / 15.5;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #141414;
+	cursor: pointer;
+`;
+
+const CardLink = styled(Link)`
+	display: block;
+	width: 100%;
+	height: 100%;
+	text-decoration: none !important;
+	color: #fff !important;
+`;
+
+const ThumbImg = styled.img`
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+`;
+
+const LatestBadge = styled.span`
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	background: rgba(0, 0, 0, 0.65);
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	padding: 2px 6px;
+	border-radius: 4px;
+	line-height: 1.3;
+	pointer-events: none;
+`;
+
+const CardKebab = styled.button`
+	position: absolute;
+	top: 6px;
+	right: 4px;
+	width: 30px;
+	height: 30px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: #fff;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75));
+	z-index: 2;
+`;
+
+const CardScrim = styled.div`
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 36px 10px 10px;
+	background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 100%);
+	pointer-events: none;
+`;
+
+const CardTitle = styled.div`
+	color: #fff;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.32;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	word-break: break-word;
+`;
+
+const SearchBanner = styled.div`
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4px 14px 10px;
+	font-size: 13px;
+	color: var(--text-secondary);
+
+	button {
+		border: 0;
+		background: transparent;
+		color: var(--accent);
+		font-weight: 600;
+		cursor: pointer;
+	}
 `;
 
 const EmptyState = styled.div`
 	text-align: center;
-	padding: 4rem 1rem;
-	color: var(--text-muted);
-	background: var(--bg-surface);
-	border: 1px solid var(--border-color);
-	border-radius: 12px;
+	padding: 48px 20px;
+	color: var(--text-secondary);
+	font-size: 14px;
 `;
+
+const SheetBackdrop = styled.div`
+	position: fixed;
+	inset: 0;
+	z-index: 1600;
+	background: rgba(0, 0, 0, 0.45);
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+`;
+
+const SheetPanel = styled.div`
+	width: 100%;
+	max-width: 520px;
+	background: var(--bg-surface);
+	color: var(--text-primary);
+	border-radius: 16px 16px 0 0;
+	padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+`;
+
+const SheetItem = styled.button`
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	padding: 13px 20px;
+	border: 0;
+	background: transparent;
+	color: var(--text-primary);
+	font-size: 15px;
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--bg-elevated);
+	}
+`;
+
+const BUILTIN_CHIPS = ["全部", "最新", "热门"];
 
 export default function Browse() {
 	const [searchParams] = useSearchParams();
+	const navigate = useNavigate();
 	const [isLoading, setIsLoading] = useState(true);
 	const [videos, setVideos] = useState([]);
-	const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") || "");
-	const [selectedTag, setSelectedTag] = useState("All");
+	const [selectedChip, setSelectedChip] = useState("全部");
+	const [activeMenuVideo, setActiveMenuVideo] = useState(null);
+	const [playlistVideoHash, setPlaylistVideoHash] = useState(null);
+	const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
 
-	useEffect(() => {
-		setSearchQuery(searchParams.get("q") || "");
-	}, [searchParams]);
+	const searchQuery = (searchParams.get("q") || "").trim();
 
 	useEffect(() => {
 		loadVideos();
 	}, []);
 
 	const loadVideos = async () => {
+		setIsLoading(true);
 		const res = await authGet("http://localhost:3001/dev/listAllVideosForUser");
-
 		if (res && res.videos) {
 			setVideos(res.videos);
 		}
-
 		setIsLoading(false);
 	};
 
@@ -224,119 +273,175 @@ export default function Browse() {
 		[videos]
 	);
 
-	const allTags = useMemo(() => {
+	const chips = useMemo(() => {
 		const tagSet = new Set();
-		sortedVideos.forEach((v) => {
+		sortedVideos.forEach(v => {
 			if (v.Category) tagSet.add(v.Category);
 			if (Array.isArray(v.Tags)) {
-				v.Tags.forEach((t) => tagSet.add(t));
+				v.Tags.forEach(t => {
+					if (t !== "Admin" && t !== "Member") {
+						tagSet.add(t);
+					}
+				});
 			}
 		});
-		return ["All", ...Array.from(tagSet).sort()];
+		return [...BUILTIN_CHIPS, ...Array.from(tagSet).sort()];
 	}, [sortedVideos]);
 
 	const filteredVideos = useMemo(() => {
-		const q = searchQuery.trim().toLowerCase();
-		return sortedVideos.filter((v) => {
-			const matchesTag =
-				selectedTag === "All" ||
-				v.Category === selectedTag ||
-				(Array.isArray(v.Tags) && v.Tags.includes(selectedTag));
-			const matchesSearch =
-				!q ||
-				(v.Title && v.Title.toLowerCase().includes(q)) ||
-				(v.Description && v.Description.toLowerCase().includes(q)) ||
-				(v.Channel && v.Channel.toLowerCase().includes(q));
-			return matchesTag && matchesSearch;
-		});
-	}, [sortedVideos, searchQuery, selectedTag]);
+		const q = searchQuery.toLowerCase();
+		let list = sortedVideos.filter(v => {
+			const matchesSearch = !q
+				|| (v.Title && v.Title.toLowerCase().includes(q))
+				|| (v.Description && v.Description.toLowerCase().includes(q))
+				|| (v.OwnerName && v.OwnerName.toLowerCase().includes(q));
+			if (!matchesSearch) return false;
 
-	const featuredVideo = sortedVideos[0];
+			if (selectedChip === "全部" || selectedChip === "最新" || selectedChip === "热门") {
+				return true;
+			}
+			return v.Category === selectedChip || (Array.isArray(v.Tags) && v.Tags.includes(selectedChip));
+		});
+
+		if (selectedChip === "热门") {
+			list = [...list].sort((a, b) => ((b.LikeCount || 0) + (b.ViewCount || 0)) - ((a.LikeCount || 0) + (a.ViewCount || 0)));
+		}
+		return list;
+	}, [sortedVideos, searchQuery, selectedChip]);
+
+	const shareVideo = async video => {
+		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
+		setActiveMenuVideo(null);
+		if (navigator.share) {
+			try {
+				await navigator.share({ title: video.Title, url });
+				return;
+			} catch {
+				// fall through to copy
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(url);
+		} catch {
+			window.prompt("复制链接:", url);
+		}
+	};
 
 	return (
 		<PageWrapper>
+			<ChipsBar>
+				<ExploreBtn
+					type="button"
+					onClick={() => window.dispatchEvent(new Event("smp:open-drawer"))}
+					aria-label="探索与菜单"
+				>
+					<CompassIcon />
+				</ExploreBtn>
+				{chips.map(chip => (
+					<Chip
+						key={chip}
+						type="button"
+						active={selectedChip === chip}
+						onClick={() => setSelectedChip(chip)}
+					>
+						{chip}
+					</Chip>
+				))}
+			</ChipsBar>
+
+			{searchQuery && (
+				<SearchBanner>
+					<span>搜索：“{searchQuery}”（{filteredVideos.length} 条结果）</span>
+					<button type="button" onClick={() => navigate("/")}>清除</button>
+				</SearchBanner>
+			)}
+
+			<SectionHeader>
+				<SectionTitle>
+					<ShortsBrandIcon size={24} />
+					<span>Shorts</span>
+				</SectionTitle>
+				<MenuButton type="button" onClick={() => setSectionMenuOpen(true)} aria-label="更多操作">
+					<KebabIcon size={20} />
+				</MenuButton>
+			</SectionHeader>
+
 			{isLoading ? (
 				<SpinnerCentered />
+			) : filteredVideos.length === 0 ? (
+				<EmptyState>
+					{sortedVideos.length === 0
+						? "还没有视频，点击左上角指南针菜单发布第一个视频吧。"
+						: "没有找到匹配的视频。"}
+				</EmptyState>
 			) : (
-				<>
-					{featuredVideo && !searchQuery && selectedTag === "All" && (
-						<FeaturedBanner>
-							<FeaturedThumb>
-								<img
-									src={featuredVideo.CoverUrl}
-									alt={featuredVideo.Title}
-								/>
-								<FeaturedBadge>Latest</FeaturedBadge>
-							</FeaturedThumb>
-							<FeaturedContent>
-								<FeaturedTitle>{featuredVideo.Title}</FeaturedTitle>
-								<FeaturedMeta>
-									{featuredVideo.VideoDate} • {convertSecondsToMinutes(featuredVideo.Duration)}
-								</FeaturedMeta>
-								{featuredVideo.Description && (
-									<FeaturedDesc>{featuredVideo.Description}</FeaturedDesc>
-								)}
-								<WatchButton to={`/v/${featuredVideo.VideoHash}`}>
-									▶ Watch Now
-								</WatchButton>
-							</FeaturedContent>
-						</FeaturedBanner>
-					)}
+				<ShortsGrid>
+					{filteredVideos.map((video, idx) => (
+						<Card key={video.VideoHash}>
+							<CardLink to={`/v/${video.VideoHash}`}>
+								<ThumbImg src={video.CoverUrl} alt={video.Title} loading="lazy" />
+								{idx < 6 && <LatestBadge>最新</LatestBadge>}
+								<CardScrim>
+									<CardTitle>{video.Title || video.Description || "无标题视频"}</CardTitle>
+								</CardScrim>
+							</CardLink>
+							<CardKebab
+								type="button"
+								aria-label="视频选项"
+								onClick={e => {
+									e.preventDefault();
+									e.stopPropagation();
+									setActiveMenuVideo(video);
+								}}
+							>
+								<KebabIcon size={18} />
+							</CardKebab>
+						</Card>
+					))}
+				</ShortsGrid>
+			)}
 
-					<ControlsBar>
-						<SearchInput
-							type="search"
-							placeholder="Search videos by title or description..."
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-						/>
-						{allTags.length > 1 && (
-							<TagRow>
-								{allTags.map((tag) => (
-									<TagPill
-										key={tag}
-										active={selectedTag === tag}
-										onClick={() => setSelectedTag(tag)}
-									>
-										{tag}
-									</TagPill>
-								))}
-							</TagRow>
+			{sectionMenuOpen && (
+				<SheetBackdrop onClick={() => setSectionMenuOpen(false)}>
+					<SheetPanel onClick={e => e.stopPropagation()}>
+						<SheetItem type="button" onClick={() => { setSectionMenuOpen(false); navigate("/post"); }}>
+							<span>＋</span><span>发布新视频</span>
+						</SheetItem>
+						<SheetItem type="button" onClick={() => { setSectionMenuOpen(false); loadVideos(); }}>
+							<span>↻</span><span>刷新列表</span>
+						</SheetItem>
+					</SheetPanel>
+				</SheetBackdrop>
+			)}
+
+			{activeMenuVideo && (
+				<SheetBackdrop onClick={() => setActiveMenuVideo(null)}>
+					<SheetPanel onClick={e => e.stopPropagation()}>
+						<SheetItem type="button" onClick={() => { const h = activeMenuVideo.VideoHash; setActiveMenuVideo(null); setPlaylistVideoHash(h); }}>
+							<span>📋</span><span>保存到播放列表</span>
+						</SheetItem>
+						<SheetItem type="button" onClick={() => shareVideo(activeMenuVideo)}>
+							<span>↗</span><span>分享链接</span>
+						</SheetItem>
+						<SheetItem type="button" onClick={() => { const h = activeMenuVideo.VideoHash; setActiveMenuVideo(null); navigate(`/watch/${h}`); }}>
+							<span>ⓘ</span><span>查看详情</span>
+						</SheetItem>
+						{activeMenuVideo.CanManage && (
+							<SheetItem type="button" onClick={() => { setActiveMenuVideo(null); navigate("/manage"); }}>
+								<span>🎬</span><span>管理视频</span>
+							</SheetItem>
 						)}
-					</ControlsBar>
+						{activeMenuVideo.OwnerId && (
+							<SheetItem type="button" onClick={() => { const id = activeMenuVideo.OwnerId; setActiveMenuVideo(null); navigate(`/u/${id}`); }}>
+								<span>👤</span><span>查看作者主页</span>
+							</SheetItem>
+						)}
+					</SheetPanel>
+				</SheetBackdrop>
+			)}
 
-					<HeaderRow>
-						<PageTitle>
-							{selectedTag === "All" ? "All Videos" : `Tag: ${selectedTag}`}
-						</PageTitle>
-						<VideoCount>
-							{filteredVideos.length} {filteredVideos.length === 1 ? "video" : "videos"}
-						</VideoCount>
-					</HeaderRow>
-
-					{filteredVideos.length === 0 ? (
-						<EmptyState>
-							{sortedVideos.length === 0
-								? "No videos available yet. Tap + to post one."
-								: "No videos match your search or filter."}
-						</EmptyState>
-					) : (
-						<VideoGrid>
-							{filteredVideos.map((video) => (
-								<VideoThumbnail
-									key={video.VideoHash}
-									videoHash={video.VideoHash}
-									title={video.Title}
-									date={video.VideoDate}
-									coverUrl={video.CoverUrl}
-									duration={video.Duration}
-									channel={video.Channel}
-									category={video.Category}
-								/>
-							))}
-						</VideoGrid>
-					)}
-				</>
+			{playlistVideoHash && (
+				<PlaylistSheet videoHash={playlistVideoHash} onClose={() => setPlaylistVideoHash(null)} />
 			)}
 		</PageWrapper>
 	);

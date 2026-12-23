@@ -30,7 +30,6 @@ export default function Post() {
 	const [showMore, setShowMore] = useState(false);
 	const [progress, setProgress] = useState(null);
 	const [error, setError] = useState("");
-	const [notice, setNotice] = useState("");
 	const [posted, setPosted] = useState(null);
 	// Set once the file is on the server, so retrying doesn't send it again
 	const [uploadKey, setUploadKey] = useState(null);
@@ -131,11 +130,6 @@ export default function Post() {
 		}
 	};
 
-	const resendEmail = async () => {
-		const res = await authPost("http://localhost:3001/dev/sendVerificationEmail", {});
-		setNotice(res && res.success ? "Sent. Check your inbox." : (res && res.message) || "Couldn't send the email.");
-	};
-
 	const content = () => {
 		if (me === undefined) {
 			return <Spinner animation="border" />;
@@ -144,13 +138,7 @@ export default function Post() {
 			return <p>Please <a href={`${base}/`}>log in</a> to post.</p>;
 		}
 		if (!me.CanPost) {
-			return (
-				<>
-					<p>Confirm your email address before posting. After confirming, reload this page.</p>
-					<Button onClick={resendEmail}>Send the confirmation email</Button>
-					<p className="mt-2">{notice}</p>
-				</>
-			);
+			return <p>This account isn&apos;t set up for posting yet.</p>;
 		}
 		if (posted) {
 			return (

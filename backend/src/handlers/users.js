@@ -10,6 +10,9 @@ const verifyEmail = require("../use-cases/users/verify-email");
 const getMe = require("../use-cases/users/get-me");
 const getProfile = require("../use-cases/users/get-profile");
 const updateProfile = require("../use-cases/users/update-profile");
+const toggleSubscription = require("../use-cases/users/toggle-subscription");
+const listSubscriptions = require("../use-cases/users/list-subscriptions");
+const playlists = require("../use-cases/users/playlists");
 const { getMedia } = require("../utility/media-links");
 const { getUserFromEvent } = require("../utility/request-helpers");
 
@@ -128,5 +131,69 @@ module.exports.updateProfile = async event => {
 		return ResponseFactory.getSuccessResponse();
 	} catch (e) {
 		return handleErrors("Error in updateProfile", e);
+	}
+};
+
+module.exports.toggleSubscription = async event => {
+	try {
+		const { TargetUserId, Subscribed } = JSON.parse(event.body);
+		const result = await toggleSubscription(TargetUserId, Subscribed, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in toggleSubscription", e);
+	}
+};
+
+module.exports.listSubscriptions = async event => {
+	try {
+		const result = await listSubscriptions(getUserFromEvent(event), await getMedia());
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in listSubscriptions", e);
+	}
+};
+
+module.exports.listPlaylists = async event => {
+	try {
+		const result = await playlists.list(getUserFromEvent(event), await getMedia());
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in listPlaylists", e);
+	}
+};
+
+module.exports.createPlaylist = async event => {
+	try {
+		const { Name, VideoHash } = JSON.parse(event.body);
+		const result = await playlists.create(Name, VideoHash, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in createPlaylist", e);
+	}
+};
+
+module.exports.deletePlaylist = async event => {
+	try {
+		const { PlaylistId } = JSON.parse(event.body);
+		const result = await playlists.remove(PlaylistId, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in deletePlaylist", e);
+	}
+};
+
+module.exports.togglePlaylistVideo = async event => {
+	try {
+		const { PlaylistId, VideoHash, Included } = JSON.parse(event.body);
+		const result = await playlists.toggleVideo(PlaylistId, VideoHash, Included, getUserFromEvent(event));
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in togglePlaylistVideo", e);
 	}
 };

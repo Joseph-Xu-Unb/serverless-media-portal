@@ -11,6 +11,9 @@ import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Blog from "./pages/Blog";
 import Shorts from "./pages/Shorts";
+import Subscriptions from "./pages/Subscriptions";
+import Playlists from "./pages/Playlists";
+import ManageVideos from "./pages/ManageVideos";
 import Terms from "./pages/Terms";
 import VerifyEmail from "./pages/VerifyEmail";
 import Moderation from "./pages/Moderation";
@@ -28,6 +31,7 @@ export default function App() {
 				<Router basename={process.env.PUBLIC_URL}>
 					<Routes>
 						<Route path="/v/:videoHash" element={<Shorts />} />
+						<Route path="/shorts" element={<Shorts />} />
 						<Route path="/terms" element={<Terms />} />
 						<Route path="/post" element={<Post />} />
 						<Route path="/u/:userId" element={<Profile />} />
@@ -36,6 +40,9 @@ export default function App() {
 							<Layout>
 								<Routes>
 									<Route path="/" exact element={<Browse />} />
+									<Route path="/subscriptions" exact element={<Subscriptions />} />
+									<Route path="/playlists" exact element={<Playlists />} />
+									<Route path="/manage" exact element={<ManageVideos />} />
 									<Route path="/blog" exact element={<Blog />} />
 									<Route path="/watch/:videoHash" exact element={<Watch />} />
 									<Route path="/settings" exact element={<Settings />} />

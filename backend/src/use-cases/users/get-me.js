@@ -14,7 +14,8 @@ module.exports = async (user, media) => {
 		IsAdmin: admin,
 		Email: user.Email,
 		EmailVerified: Boolean(user.EmailVerified),
-		CanPost: admin || Boolean(user.EmailVerified),
+		CanPost: Boolean(user.UserId),
+		Subscriptions: Array.isArray(user.Subscriptions) ? user.Subscriptions : [],
 		MaxUploadBytes: admin ? limits.ADMIN_MAX_BYTES : limits.MEMBER_MAX_BYTES,
 		UploadsLeftToday: admin || !user.UserId
 			? undefined

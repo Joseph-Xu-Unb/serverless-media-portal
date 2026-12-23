@@ -52,7 +52,8 @@ const toVideoView = (video, user, media, owners) => {
 		Tags: video.Tags,
 		Comments: toCommentViews(video.Comments, user),
 		IsMine: access.isOwner(video, user),
-		CanManage: access.canManage(video, user)
+		CanManage: access.canManage(video, user),
+		IsSubscribed: Boolean(user && Array.isArray(user.Subscriptions) && user.Subscriptions.includes(video.OwnerId))
 	};
 
 	if (!view.CanManage) {

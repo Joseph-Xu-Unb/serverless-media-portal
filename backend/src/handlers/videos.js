@@ -2,6 +2,7 @@ const addViewToVideo = require("../use-cases/videos/add-view-to-video");
 const editVideo = require("../use-cases/videos/edit-video");
 const getVideo = require("../use-cases/videos/get-video");
 const listAllVideosForUser = require("../use-cases/videos/list-all-videos-for-user");
+const listManageableVideos = require("../use-cases/videos/list-manageable-videos");
 const listRandomVideos = require("../use-cases/videos/list-random-videos");
 const { extractQueryStringParam, getUserFromEvent, handleErrors } = require("../utility/request-helpers");
 const ResponseFactory = require("../utility/factories/ResponseFactory");
@@ -30,6 +31,19 @@ module.exports.listAllVideosForUser = async event => {
 		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user, media, owners)) });
 	} catch (e) {
 		return handleErrors("Error in listAllVideosForUser", e);
+	}
+};
+
+module.exports.listManageableVideos = async event => {
+	try {
+		const user = getUserFromEvent(event);
+		const videos = await listManageableVideos(user);
+		const media = await getMedia();
+		const owners = await loadOwners();
+
+		return ResponseFactory.getSuccessResponse({ videos: videos.map(x => toVideoView(x, user, media, owners)) });
+	} catch (e) {
+		return handleErrors("Error in listManageableVideos", e);
 	}
 };
 

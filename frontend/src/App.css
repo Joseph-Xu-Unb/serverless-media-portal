@@ -1,37 +1,43 @@
 :root {
-	--bg-primary: #f8fafc;
+	--bg-primary: #ffffff;
 	--bg-surface: #ffffff;
-	--bg-elevated: #f1f5f9;
-	--bg-sidebar: #0f172a;
-	--text-primary: #0f172a;
-	--text-secondary: #475569;
-	--text-muted: #64748b;
-	--border-color: #e2e8f0;
-	--accent: #6366f1;
-	--accent-hover: #4f46e5;
-	--card-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
-	--card-shadow-hover: 0 12px 28px rgba(15, 23, 42, 0.12);
+	--bg-elevated: #f2f2f2;
+	--bg-sidebar: #ffffff;
+	--text-primary: #0f0f0f;
+	--text-secondary: #606060;
+	--text-muted: #606060;
+	--border-color: #e5e5e5;
+	--accent: #ff0000;
+	--accent-hover: #cc0000;
+	--chip-active-bg: #0f0f0f;
+	--chip-active-text: #ffffff;
+	--card-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+	--card-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.14);
 }
 
 [data-theme="dark"] {
-	--bg-primary: #0b0f19;
-	--bg-surface: #111827;
-	--bg-elevated: #1e293b;
-	--bg-sidebar: #090d16;
-	--text-primary: #f8fafc;
-	--text-secondary: #cbd5e1;
-	--text-muted: #94a3b8;
-	--border-color: #1e293b;
-	--accent: #818cf8;
-	--accent-hover: #6366f1;
-	--card-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-	--card-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.55);
+	--bg-primary: #0f0f0f;
+	--bg-surface: #0f0f0f;
+	--bg-elevated: #272727;
+	--bg-sidebar: #0f0f0f;
+	--text-primary: #f1f1f1;
+	--text-secondary: #aaaaaa;
+	--text-muted: #aaaaaa;
+	--border-color: #272727;
+	--accent: #ff0000;
+	--accent-hover: #ff3333;
+	--chip-active-bg: #f1f1f1;
+	--chip-active-text: #0f0f0f;
+	--card-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+	--card-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.65);
 }
 
 body {
 	background-color: var(--bg-primary);
 	color: var(--text-primary);
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+	font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Roboto, "Segoe UI", sans-serif;
+	margin: 0;
+	-webkit-font-smoothing: antialiased;
 	transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -45,7 +51,7 @@ body {
 
 [data-theme="dark"] .card,
 [data-theme="dark"] .modal-content {
-	background-color: var(--bg-surface);
+	background-color: #181818;
 	color: var(--text-primary);
 	border-color: var(--border-color);
 }

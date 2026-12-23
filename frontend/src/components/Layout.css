@@ -1,144 +1,191 @@
-/*!
- * Start Bootstrap - Simple Sidebar (https://startbootstrap.com/template/simple-sidebar)
- * Copyright 2013-2020 Start Bootstrap
- * Licensed under MIT (https://github.com/StartBootstrap/startbootstrap-simple-sidebar/blob/master/LICENSE)
- *
- * Modified to make it work properly.
- */
-#wrapper {
-    overflow-x: hidden;
+.yt-shell {
+	min-height: 100vh;
+	background: var(--bg-primary);
+	color: var(--text-primary);
+	padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
 }
 
-#sidebar-wrapper {
-    min-width: 15em;
-    max-width: 15em;
-    margin-left: -15em;
-    min-height: 100vh;
-    background-color: var(--bg-sidebar) !important;
-    border-right: 1px solid var(--border-color);
-    -webkit-transition: margin 0.15s ease-out;
-    -moz-transition: margin 0.15s ease-out;
-    -o-transition: margin 0.15s ease-out;
-    transition: margin 0.15s ease-out;
+.yt-header {
+	position: sticky;
+	top: 0;
+	z-index: 1000;
+	height: 52px;
+	padding: 0 14px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	background: var(--bg-surface);
 }
 
-#sidebar-wrapper .sidebar-heading {
-    font-family: inherit;
-    font-size: 1.05em;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #f8fafc;
-    background: var(--bg-sidebar);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    height: 60px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 0 1rem;
+.yt-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	text-decoration: none !important;
+	color: var(--text-primary) !important;
 }
 
-#sidebar-wrapper .sidebar-heading img {
-    width: 2.2em;
-    margin-right: 0.1em;
-    margin-left: -1em;
+.yt-brand-text {
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.04em;
+	line-height: 1;
+	font-family: "Roboto Condensed", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-#sidebar-wrapper .list-group {
-    width: 100%;
+.yt-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 }
 
-/* Main content wrapper */
-#page-content-wrapper {
-    min-width: 100vw;
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
-    transition: background-color 0.2s ease, color 0.2s ease;
+.yt-icon-btn {
+	width: 38px;
+	height: 38px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-primary);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	padding: 0;
 }
 
-#page-content-wrapper .navbar {
-    background-color: var(--bg-surface) !important;
-    border-bottom: 1px solid var(--border-color) !important;
-    height: 60px;
-    padding: 0 1.25rem;
+.yt-icon-btn:hover {
+	background: var(--bg-elevated);
 }
 
-#wrapper.toggled #sidebar-wrapper {
-    margin-left: 0;
+.yt-search-form {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
-/* Left menu links */
-.list-group {
-    font-family: Nunito, Roboto, sans-serif;
-    padding-top: 12px;
+.yt-search-input {
+	flex: 1;
+	height: 36px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--bg-elevated);
+	color: var(--text-primary);
+	font-size: 15px;
+	outline: none;
 }
 
-.list-group-item:first-of-type {
-    border-width: 1px 0 1px;
+.yt-main {
+	max-width: 1200px;
+	margin: 0 auto;
 }
 
-.list-group-item:last-of-type {
-    border-width: 0px 0 1px !important;
+.yt-bottom-nav {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 1000;
+	height: calc(54px + env(safe-area-inset-bottom, 0px));
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+	background: var(--bg-surface);
+	border-top: 1px solid var(--border-color);
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
 }
 
-/* Nav buttons */
-.home-btn,
-.back-btn {
-    padding: 4px 8px 3px 8px;
-    margin-right: 6px;
+.yt-nav-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	text-decoration: none !important;
+	color: var(--text-primary) !important;
+	font-size: 11px;
+	font-weight: 500;
+	background: transparent;
+	border: 0;
+	padding: 4px 0;
+	cursor: pointer;
 }
 
-.home-btn > svg {
-    fill: #ffffff;
-    height: 28px;
+.yt-nav-item.active {
+	font-weight: 700;
 }
 
-.back-btn > svg {
-    fill: #ffffff;
-    height: 26px;
-    width: 23px;
+.yt-nav-avatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	overflow: hidden;
+	background: linear-gradient(135deg, #d8c39e, #b8986b);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
-.menu-toggle-btn {
-    padding: 5px 8px 5.5px;
+.yt-nav-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
 
-.navbar-toggler {
-    margin-left: auto;
+.yt-drawer-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 1500;
+	background: rgba(0, 0, 0, 0.45);
+	display: flex;
 }
 
-/* 
-   Set the width in which the sidebar appears at just above the standard tablet
-   portrait view (768px wide) so that holding an iPad in portrait mode does not 
-   show it
-*/
-@media (min-width: 769px) {
-    #sidebar-wrapper {
-        margin-left: 0;
-    }
-
-    #page-content-wrapper {
-        min-width: 0;
-        width: 100%;
-    }
-
-    #wrapper.toggled #sidebar-wrapper {
-        margin-left: -14.5em;
-    }
+.yt-drawer {
+	width: 268px;
+	max-width: 82vw;
+	height: 100%;
+	background: var(--bg-surface);
+	color: var(--text-primary);
+	display: flex;
+	flex-direction: column;
+	padding: 12px 0;
+	box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+	overflow-y: auto;
 }
 
-@media (max-width: 767px) {
-    .nav-item {
-        margin-left: 3em;
-    }
+.yt-drawer-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4px 16px 14px;
+	border-bottom: 1px solid var(--border-color);
 }
 
-/* Fix how Bootstrap handles focused links */
-
-a.bg-dark:focus,
-button.bg-dark:focus {
-    background-color: #1d2124 !important;
+.yt-drawer-link {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 12px 18px;
+	color: var(--text-primary) !important;
+	text-decoration: none !important;
+	font-size: 15px;
+	font-weight: 500;
+	background: transparent;
+	border: 0;
+	width: 100%;
+	text-align: left;
+	cursor: pointer;
 }
 
-.list-group-item-action:focus {
-    color: #FFF !important;
+.yt-drawer-link:hover {
+	background: var(--bg-elevated);
+}
+
+.yt-drawer-divider {
+	height: 1px;
+	background: var(--border-color);
+	margin: 8px 0;
 }

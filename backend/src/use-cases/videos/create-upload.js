@@ -23,9 +23,6 @@ module.exports = async ({ fileName, fileSize }, user) => {
 	}
 
 	if (!isAdmin(user)) {
-		if (!user.EmailVerified) {
-			throw new Error("Please verify your email address before posting");
-		}
 		if (await used("upload", user.UserId, DAY) >= limits.MEMBER_VIDEOS_PER_DAY) {
 			throw new Error(`You can post ${limits.MEMBER_VIDEOS_PER_DAY} videos a day. Please try again tomorrow.`);
 		}

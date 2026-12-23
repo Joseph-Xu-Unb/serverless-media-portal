@@ -25,7 +25,8 @@ module.exports = async (userId, viewer, media) => {
 			DisplayName: user.DisplayName,
 			Bio: user.Bio || "",
 			PhotoUrl: user.PhotoName ? media.imageUrl(user.PhotoName) : undefined,
-			IsMe: isMe
+			IsMe: isMe,
+			IsSubscribed: Boolean(viewer && Array.isArray(viewer.Subscriptions) && viewer.Subscriptions.includes(userId))
 		},
 		videos
 	};
