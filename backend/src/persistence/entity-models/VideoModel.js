@@ -26,8 +26,8 @@ module.exports = class VideoModel {
 
 		if (!data.VideoHash) {
 			this.VideoHash = getRandomString(11);
-		} else if (data.VideoHash.length !== 11) {
-			throw new Error("VideoHash must be 11 characters");
+		} else if (typeof data.VideoHash !== "string" || data.VideoHash.length < 8 || data.VideoHash.length > 32) {
+			throw new Error("VideoHash must be between 8 and 32 characters");
 		} else {
 			this.VideoHash = data.VideoHash;
 		}
