@@ -1,6 +1,5 @@
 const UserDao = require("../../persistence/daos/UserDao");
 const VideoDao = require("../../persistence/daos/VideoDao");
-const changeVideo = require("../../application/videos/change-video");
 const getRandomString = require("../../utility/get-random-string");
 const { isAdmin } = require("../../utility/access");
 
@@ -33,11 +32,7 @@ module.exports = async () => {
 	for (const video of await VideoDao.ListAllVideos()) {
 		// Videos taken down with a removed member stay where they are
 		if (!video.OwnerId || (!ids.has(video.OwnerId) && !video.OwnerBlocked)) {
-			await changeVideo(video.VideoHash, latest => {
-				const rawTitle = typeof latest.Title === "string" ? latest.Title.trim() : "";
-				const Title = rawTitle ? rawTitle.slice(0, 50) : "Untitled";
-				return { OwnerId: owner.UserId, Title };
-			});
+			await VideoDao.AddVideo({ ...video, OwnerId: owner.UserId });
 		}
 	}
 };
