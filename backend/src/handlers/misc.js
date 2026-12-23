@@ -10,7 +10,7 @@ const { getMedia } = require("../utility/media-links");
 
 const FRONTEND_URL = process.env.frontendUrl;
 // Chat apps may fetch the preview cover some time after the link is forwarded
-const PREVIEW_LIFETIME_SECONDS = 24 * 60 * 60;
+const PREVIEW_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 
 const escapeHtml = (str = "") =>
 	String(str)
@@ -28,27 +28,43 @@ module.exports.shareVideo = async event => {
 			throw new Error("No preview for this video");
 		}
 		const title = escapeHtml(video.Title || "Watch Video");
-		const description = escapeHtml(video.Description || "Watch this video on Family Media & Vlog Portal");
+		const description = escapeHtml(video.Description || "点击观看视频");
 		const imageUrl = escapeHtml(video.ThumbnailName
 			? (await getMedia()).imageUrl(video.ThumbnailName, PREVIEW_LIFETIME_SECONDS)
 			: `${FRONTEND_URL}/logo512.png`);
 		const watchUrl = `${FRONTEND_URL}/v/${videoHash}`;
+		const shareUrl = escapeHtml(`${process.env.apiGatewayUrl}share?videoHash=${encodeURIComponent(videoHash)}`);
 
 		const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${title}</title>
+  <meta name="description" content="${description}" />
+  <meta itemprop="name" content="${title}" />
+  <meta itemprop="description" content="${description}" />
+  <meta itemprop="image" content="${imageUrl}" />
   <meta property="og:type" content="video.other" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
   <meta property="og:image" content="${imageUrl}" />
-  <meta property="og:url" content="${watchUrl}" />
-  <meta http-equiv="refresh" content="0;url=${watchUrl}" />
+  <meta property="og:image:secure_url" content="${imageUrl}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:url" content="${shareUrl}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${imageUrl}" />
   <script>window.location.replace(${JSON.stringify(watchUrl)});</script>
 </head>
-<body>
-  <p>Redirecting to <a href="${watchUrl}">${title}</a>...</p>
+<body style="margin:0;background:#000;color:#fff;font-family:sans-serif;">
+  <div style="position:absolute;left:-9999px;top:-9999px;width:360px;height:360px;overflow:hidden;">
+    <img src="${imageUrl}" width="360" height="360" alt="${title}" />
+  </div>
+  <noscript>
+    <p style="padding:24px;text-align:center;"><a href="${escapeHtml(watchUrl)}" style="color:#fff;">点击观看：${title}</a></p>
+  </noscript>
 </body>
 </html>`;
 
@@ -56,7 +72,7 @@ module.exports.shareVideo = async event => {
 			statusCode: 200,
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
-				"Cache-Control": "public, max-age=60"
+				"Cache-Control": "public, max-age=300"
 			},
 			body: html
 		};

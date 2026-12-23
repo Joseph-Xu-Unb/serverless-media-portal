@@ -6,9 +6,11 @@ import { authGet, authPost } from "../lib/auth-fetch";
 import isUserAdmin from "../lib/is-user-admin";
 import { CommentSheet, VisibilitySheet } from "../components/ShortsSheets";
 import PlaylistSheet from "../components/PlaylistSheet";
+import WeChatShareOverlay from "../components/WeChatShareOverlay";
 import { getSavedHashFromLocalStorage } from "../lib/local-storage";
 import loadProfile from "../lib/load-profile";
 import useVideoGestures from "../lib/use-video-gestures";
+import { getShareUrl, isWeChatBrowser, syncWeChatMeta } from "../lib/share-video";
 import {
 	BackArrowIcon,
 	CommentIcon,
@@ -19,7 +21,6 @@ import {
 } from "../components/YouTubeIcons";
 
 const base = process.env.PUBLIC_URL || "";
-const isWeChat = () => /micromessenger/i.test(navigator.userAgent);
 const isSlowConnection = () => {
 	const connection = navigator.connection;
 	return Boolean(connection && (connection.saveData || /2g|3g/.test(connection.effectiveType || "")));
@@ -84,6 +85,7 @@ export default function Shorts() {
 	const [isAdmin, setIsAdmin] = useState(false);
 	const [sheet, setSheet] = useState(null);
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [wechatShareVideo, setWechatShareVideo] = useState(null);
 
 	const updateVideo = (hash, changes) => setFeed(current => ({
 		...current,
@@ -132,7 +134,7 @@ export default function Shorts() {
 		const video = feed && feed.start >= 0 && feed.videos[activeIndex];
 		if (video) {
 			window.history.replaceState(window.history.state, "", `${base}/v/${video.VideoHash}${window.location.search}`);
-			document.title = video.Title || "Shorts";
+			syncWeChatMeta(video);
 		}
 	}, [feed, activeIndex]);
 
@@ -202,6 +204,7 @@ export default function Shorts() {
 							updateVideo={updateVideo}
 							updateOwnerSubscribed={updateOwnerSubscribed}
 							openSheet={type => setSheet({ type, hash: video.VideoHash })}
+							openWeChatShare={() => setWechatShareVideo(video)}
 						/>
 					</Slide>
 				))}
@@ -270,11 +273,17 @@ export default function Shorts() {
 					onClose={() => setSheet(null)}
 				/>
 			)}
+			{wechatShareVideo && (
+				<WeChatShareOverlay
+					video={wechatShareVideo}
+					onClose={() => setWechatShareVideo(null)}
+				/>
+			)}
 		</Screen>
 	);
 }
 
-function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVideo, updateOwnerSubscribed, openSheet }) {
+function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVideo, updateOwnerSubscribed, openSheet, openWeChatShare }) {
 	const player = useRef(null);
 	const [isPaused, setIsPaused] = useState(false);
 	const [notice, setNotice] = useState("");
@@ -387,7 +396,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVid
 	const preload = isActive || (isNext && !isSlowConnection()) ? "auto" : "metadata";
 
 	const share = async () => {
-		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
+		const url = getShareUrl(video.VideoHash);
 
 		if (!canShare) {
 			setNotice(video.CanManage
@@ -396,14 +405,15 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVid
 			return;
 		}
 
-		if (isWeChat()) {
-			setNotice("点击右上角 ··· 即可转发给好友。");
+		if (isWeChatBrowser()) {
+			syncWeChatMeta(video);
+			openWeChatShare();
 			return;
 		}
 
 		if (navigator.share) {
 			try {
-				await navigator.share({ title: video.Title, url });
+				await navigator.share({ title: video.Title, text: video.Description || video.Title, url });
 				return;
 			} catch {
 				// Cancelled or unsupported; copy instead
@@ -412,7 +422,7 @@ function Short({ video, isActive, isNear, isNext, isMuted, isSignedIn, updateVid
 
 		try {
 			await navigator.clipboard.writeText(url);
-			setNotice("链接已复制");
+			setNotice("已复制带封面的分享链接");
 		} catch {
 			window.prompt("复制此链接:", url);
 		}

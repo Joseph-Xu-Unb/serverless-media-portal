@@ -5,8 +5,8 @@ import SpinnerCentered from "../components/SpinnerCentered";
 import { authGet } from "../lib/auth-fetch";
 import { CompassIcon, KebabIcon, ShortsBrandIcon } from "../components/YouTubeIcons";
 import PlaylistSheet from "../components/PlaylistSheet";
-
-const base = process.env.PUBLIC_URL || "";
+import WeChatShareOverlay from "../components/WeChatShareOverlay";
+import { getShareUrl, isWeChatBrowser, syncWeChatMeta } from "../lib/share-video";
 
 const PageWrapper = styled.div`
 	padding: 0 0 24px;
@@ -251,6 +251,7 @@ export default function Browse() {
 	const [selectedChip, setSelectedChip] = useState("全部");
 	const [activeMenuVideo, setActiveMenuVideo] = useState(null);
 	const [playlistVideoHash, setPlaylistVideoHash] = useState(null);
+	const [wechatShareVideo, setWechatShareVideo] = useState(null);
 	const [sectionMenuOpen, setSectionMenuOpen] = useState(false);
 
 	const searchQuery = (searchParams.get("q") || "").trim();
@@ -310,11 +311,16 @@ export default function Browse() {
 	}, [sortedVideos, searchQuery, selectedChip]);
 
 	const shareVideo = async video => {
-		const url = `${window.location.origin}${base}/v/${video.VideoHash}`;
+		const url = getShareUrl(video.VideoHash);
 		setActiveMenuVideo(null);
+		if (isWeChatBrowser()) {
+			syncWeChatMeta(video);
+			setWechatShareVideo(video);
+			return;
+		}
 		if (navigator.share) {
 			try {
-				await navigator.share({ title: video.Title, url });
+				await navigator.share({ title: video.Title, text: video.Description || video.Title, url });
 				return;
 			} catch {
 				// fall through to copy
@@ -323,7 +329,7 @@ export default function Browse() {
 		try {
 			await navigator.clipboard.writeText(url);
 		} catch {
-			window.prompt("复制链接:", url);
+			window.prompt("复制带封面的分享链接:", url);
 		}
 	};
 
@@ -442,6 +448,10 @@ export default function Browse() {
 
 			{playlistVideoHash && (
 				<PlaylistSheet videoHash={playlistVideoHash} onClose={() => setPlaylistVideoHash(null)} />
+			)}
+
+			{wechatShareVideo && (
+				<WeChatShareOverlay video={wechatShareVideo} onClose={() => setWechatShareVideo(null)} />
 			)}
 		</PageWrapper>
 	);
