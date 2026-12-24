@@ -159,10 +159,13 @@ test("sign-up needs the terms, sends a confirmation email, and is rate limited",
 	assert.strictEqual((await register("a")).success, true);
 	const email = fake.state.calls.find(x => x[0] === "sendEmail")[1];
 	const token = email.Message.Body.Text.Data.match(/token=(\w+)/)[1];
-	assert.strictEqual(fake.table("users").get(hash("a")).EmailVerified, undefined);
+	assert.strictEqual(fake.table("users").get(hash("a")).EmailVerified, false);
+
+	assert.strictEqual(body(await open.loginWithEmail(event({ data: { EmailHash: hash("A") } }))).success, false, "unverified cannot log in");
 
 	assert.strictEqual(body(await open.verifyEmail(event({ data: { token } }))).success, true);
 	assert.strictEqual(fake.table("users").get(hash("a")).EmailVerified, true);
+	assert.strictEqual(body(await open.loginWithEmail(event({ data: { EmailHash: hash("A") } }))).success, true, "verified can log in");
 	assert.strictEqual(body(await open.verifyEmail(event({ data: { token } }))).success, false, "works once");
 
 	for (const letter of ["b", "c", "d"]) {

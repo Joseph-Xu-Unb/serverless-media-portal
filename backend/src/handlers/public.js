@@ -85,6 +85,9 @@ module.exports.loginWithEmail = async event => {
 		if (!user || user.Blocked) {
 			return ResponseFactory.getFailureResponse("Wrong email or password");
 		}
+		if (user.EmailVerified === false) {
+			return ResponseFactory.getFailureResponse("请先打开邮箱点击验证链接，完成验证后再登录。");
+		}
 
 		return ResponseFactory.getSuccessResponse({ UserHash: user.UserHash });
 	} catch (e) {

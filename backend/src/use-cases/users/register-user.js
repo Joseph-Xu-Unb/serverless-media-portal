@@ -44,6 +44,7 @@ module.exports = async formData => {
 		DisplayName: DisplayName.trim(),
 		Email: email,
 		EmailHash,
+		EmailVerified: false,
 		Tags: [...SELF_REGISTERED_TAGS],
 		TermsAcceptedOn: new Date().toISOString()
 	});

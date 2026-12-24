@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import styled from "styled-components";
 import logo from "../logo.svg";
-import generateUserHash, { generateBirthdayHashes, generateEmailHash, sanitizeName } from "../lib/generate-user-hash";
+import generateUserHash, { generateEmailHash, sanitizeName } from "../lib/generate-user-hash";
 import { authPost } from "../lib/auth-fetch";
 
 export function Login({ processLogin, hasFailedLoginAttempts }) {
@@ -10,16 +10,15 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
-	const [isOldAccount, setIsOldAccount] = useState(false);
-	const [dateOfBirth, setDateOfBirth] = useState("");
 	const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [error, setError] = useState("");
+	const [verifyNotice, setVerifyNotice] = useState("");
 
 	const switchMode = signingUp => {
 		setIsSigningUp(signingUp);
-		setIsOldAccount(false);
 		setError("");
+		setVerifyNotice("");
 	};
 
 	const signUp = async hash => {
@@ -49,7 +48,9 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 		});
 
 		if (res && res.success) {
-			await processLogin(true, hash);
+			setVerifyNotice(`注册成功！我们已向 ${email.trim()} 发送了验证邮件，请打开邮箱点击验证链接后再登录。`);
+			setIsSigningUp(false);
+			setPassword("");
 		} else {
 			setError((res && res.message) || "Sign up failed. Please try again.");
 		}
@@ -81,10 +82,7 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 		} else if (name.includes("@")) {
 			await logInByEmail();
 		} else {
-			const oldHashes = isOldAccount && dateOfBirth
-				? generateBirthdayHashes(name, dateOfBirth, password)
-				: [];
-			await processLogin(true, hash, oldHashes);
+			await processLogin(true, hash, []);
 		}
 
 		// Does nothing harmful if a successful login has already removed this form
@@ -92,7 +90,7 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 	};
 
 	const message = error || (!isSigningUp && hasFailedLoginAttempts && !isBusy
-		? "Wrong username or password. If your account is older, tick the birthday option below."
+		? "用户名或密码错误（新注册账号请先完成邮箱验证）。"
 		: "");
 
 	return (
@@ -147,23 +145,6 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 						</Reveal>
 					</PasswordRow>
 
-					{!isSigningUp && (
-						<OldAccount>
-							<input type="checkbox" checked={isOldAccount} onChange={e => setIsOldAccount(e.target.checked)} />
-							My account used a birthday (asked only once)
-						</OldAccount>
-					)}
-
-					{!isSigningUp && isOldAccount && (
-						<Input
-							aria-label="Date of birth"
-							type="date"
-							value={dateOfBirth}
-							onChange={e => setDateOfBirth(e.target.value)}
-							required
-						/>
-					)}
-
 					{isSigningUp && (
 						<OldAccount>
 							<input type="checkbox" checked={hasAcceptedTerms} onChange={e => setHasAcceptedTerms(e.target.checked)} required />
@@ -173,6 +154,7 @@ export function Login({ processLogin, hasFailedLoginAttempts }) {
 						</OldAccount>
 					)}
 
+					{verifyNotice && <SuccessText role="status">{verifyNotice}</SuccessText>}
 					{message && <ErrorText role="alert">{message}</ErrorText>}
 
 					<Submit type="submit" disabled={isBusy}>
@@ -288,6 +270,15 @@ const OldAccount = styled.label`
 const ErrorText = styled.p`
 	color: #c8264c;
 	font-size: 0.85rem;
+`;
+
+const SuccessText = styled.p`
+	color: #137333;
+	background: #e6f4ea;
+	border-radius: 10px;
+	padding: 10px 12px;
+	font-size: 0.85rem;
+	text-align: left;
 `;
 
 const Submit = styled.button`
