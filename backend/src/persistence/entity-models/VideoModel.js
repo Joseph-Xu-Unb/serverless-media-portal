@@ -3,7 +3,7 @@ const getRandomString = require("../../utility/get-random-string");
 // Every save rebuilds the record from this model, so a field not listed here is lost
 const OPTIONAL_FIELDS = [
 	"Visibility", "Status", "SourceKey", "OriginalFileName", "ConvertRequestedOn",
-	"OwnerId", "Hidden", "OwnerBlocked", "Reports", "Version"
+	"OwnerId", "Hidden", "OwnerBlocked", "Reports", "Version", "ReviewStatus", "ReviewNote"
 ];
 
 module.exports = class VideoModel {

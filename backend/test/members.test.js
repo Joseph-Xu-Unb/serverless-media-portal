@@ -33,15 +33,31 @@ const feed = async () => body(await open.listPublicVideos(event())).videos.map(x
 const stored = hashOfVideo => fake.table("videos").get(hashOfVideo);
 const markReady = id => Object.assign(stored(id), { Status: "ready", Duration: 3 });
 
-test("a member's public video is visible as soon as it is ready", async () => {
-	const { ann } = setup();
+test("a member's public video waits for admin review before appearing in the feed", async () => {
+	const { admin, ann, bob } = setup();
 	const { VideoHash } = await post(ann, { Tags: ["Admin"] });
 	assert.deepStrictEqual(await feed(), [], "not while converting");
 	markReady(VideoHash);
 
 	assert.strictEqual(stored(VideoHash).OwnerId, "ann");
 	assert.deepStrictEqual(stored(VideoHash).Tags, []);
-	assert.deepStrictEqual(await feed(), [VideoHash]);
+	assert.strictEqual(stored(VideoHash).ReviewStatus, "pending");
+	assert.deepStrictEqual(await feed(), [], "hidden while pending review");
+	assert.strictEqual((await call(videos.getVideo, ann, null, { videoHash: VideoHash })).success, true, "owner can preview");
+	assert.strictEqual((await call(videos.getVideo, admin, null, { videoHash: VideoHash })).success, true, "admin can preview");
+	assert.strictEqual((await call(videos.getVideo, bob, null, { videoHash: VideoHash })).success, false, "other members cannot view yet");
+
+	const modList = await call(videos.listModeration, admin);
+	assert.ok(modList.videos.some(v => v.VideoHash === VideoHash && v.ReviewStatus === "pending"));
+
+	await call(videos.moderateVideo, admin, { VideoHash, Action: "reject", Reason: "Blurry" });
+	assert.strictEqual(stored(VideoHash).ReviewStatus, "rejected");
+	assert.strictEqual(stored(VideoHash).ReviewNote, "Blurry");
+	assert.deepStrictEqual(await feed(), [], "stays hidden when rejected");
+
+	await call(videos.moderateVideo, admin, { VideoHash, Action: "approve" });
+	assert.strictEqual(stored(VideoHash).ReviewStatus, "approved");
+	assert.deepStrictEqual(await feed(), [VideoHash], "visible once approved");
 });
 
 test("a private video is for its owner and the admin only", async () => {
@@ -323,4 +339,23 @@ test("listManageableVideos gives members their own videos and admins all videos"
 
 	const adminVideos = (await call(videos.listManageableVideos, admin)).videos.map(v => v.VideoHash).sort();
 	assert.deepStrictEqual(adminVideos, ["ann00000000", "bob00000000"]);
+});
+
+test("admins receive notifications for pending reviews and reports, members see their review status", async () => {
+	const { admin, ann } = setup();
+	const { VideoHash } = await post(ann);
+	markReady(VideoHash);
+
+	const adminNotifs = await call(users.getNotifications, admin);
+	assert.strictEqual(adminNotifs.success, true);
+	assert.strictEqual(adminNotifs.unreadCount, 1);
+	assert.strictEqual(adminNotifs.notifications[0].Type, "pending_review");
+	assert.strictEqual(adminNotifs.notifications[0].VideoHash, VideoHash);
+
+	const annNotifs = await call(users.getNotifications, ann);
+	assert.strictEqual(annNotifs.unreadCount, 1);
+	assert.strictEqual(annNotifs.notifications[0].Type, "my_pending");
+
+	await call(videos.moderateVideo, admin, { VideoHash, Action: "approve" });
+	assert.strictEqual((await call(users.getNotifications, admin)).unreadCount, 0);
 });

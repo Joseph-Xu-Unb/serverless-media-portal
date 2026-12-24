@@ -13,9 +13,11 @@ const base = process.env.PUBLIC_URL || "";
 
 // What the owner should know about a video at a glance
 const status = video => {
-	if (video.Status === "processing") return "Preparing…";
-	if (video.Status === "failed") return "Failed";
-	if (video.Hidden) return "Hidden";
+	if (video.Status === "processing") return "处理中…";
+	if (video.Status === "failed") return "转码失败";
+	if (video.ReviewStatus === "pending") return "待审核";
+	if (video.ReviewStatus === "rejected") return "已拒绝";
+	if (video.Hidden) return "已隐藏";
 	if (video.Visibility === "private") return "🔒";
 	return "";
 };

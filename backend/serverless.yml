@@ -806,6 +806,18 @@ functions:
             type: request
             identitySource: method.request.header.Authorization
             resultTtlInSeconds: 0
+  getNotifications:
+    handler: src/handlers/users.getNotifications
+    events:
+      - http:
+          path: /getNotifications
+          method: get
+          cors: true
+          authorizer:
+            name: authorizeUser
+            type: request
+            identitySource: method.request.header.Authorization
+            resultTtlInSeconds: 0
   listManageableVideos:
     handler: src/handlers/videos.listManageableVideos
     events:

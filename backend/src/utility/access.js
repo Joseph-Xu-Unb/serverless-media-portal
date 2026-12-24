@@ -20,6 +20,9 @@ const getVisibility = video => {
 // Videos uploaded before conversion existed have no status
 const isReady = video => !video.Status || video.Status === "ready";
 
+// Legacy videos and admin uploads have no ReviewStatus or "approved"
+const isApproved = video => !video.ReviewStatus || video.ReviewStatus === "approved";
+
 // Hidden by an admin, or its owner is blocked
 const isRemoved = video => Boolean(video.Hidden || video.OwnerBlocked);
 
@@ -29,17 +32,17 @@ const canManage = (video, user) => isAdmin(user) || isOwner(video, user);
 const hasMatchingTag = (video, user) => Boolean(user) && (video.Tags || []).some(x => (user.Tags || []).includes(x));
 
 // For visitors who are not signed in and have the link
-const canOpenByLink = video => isReady(video) && !isRemoved(video) && getVisibility(video) !== "private";
+const canOpenByLink = video => isReady(video) && isApproved(video) && !isRemoved(video) && getVisibility(video) !== "private";
 
 const canView = (video, user) => Boolean(video) && (
 	canManage(video, user)
 	|| canOpenByLink(video)
-	|| (isReady(video) && !isRemoved(video) && hasMatchingTag(video, user))
+	|| (isReady(video) && isApproved(video) && !isRemoved(video) && hasMatchingTag(video, user))
 );
 
 // Whether it belongs in this viewer's feed (user is undefined for visitors)
 const isListed = (video, user) => {
-	if (!isReady(video) || isRemoved(video)) {
+	if (!isReady(video) || !isApproved(video) || isRemoved(video)) {
 		return false;
 	}
 
@@ -50,6 +53,6 @@ const isListed = (video, user) => {
 };
 
 module.exports = {
-	VISIBILITIES, getVisibility, isReady, isRemoved,
+	VISIBILITIES, getVisibility, isReady, isApproved, isRemoved,
 	isAdmin, isOwner, canManage, canOpenByLink, canView, isListed
 };

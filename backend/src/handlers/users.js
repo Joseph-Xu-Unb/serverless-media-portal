@@ -13,6 +13,7 @@ const updateProfile = require("../use-cases/users/update-profile");
 const toggleSubscription = require("../use-cases/users/toggle-subscription");
 const listSubscriptions = require("../use-cases/users/list-subscriptions");
 const playlists = require("../use-cases/users/playlists");
+const getNotifications = require("../use-cases/users/get-notifications");
 const { getMedia } = require("../utility/media-links");
 const { getUserFromEvent } = require("../utility/request-helpers");
 
@@ -195,5 +196,15 @@ module.exports.togglePlaylistVideo = async event => {
 		return ResponseFactory.getSuccessResponse(result);
 	} catch (e) {
 		return handleErrors("Error in togglePlaylistVideo", e);
+	}
+};
+
+module.exports.getNotifications = async event => {
+	try {
+		const result = await getNotifications(getUserFromEvent(event), await getMedia());
+
+		return ResponseFactory.getSuccessResponse(result);
+	} catch (e) {
+		return handleErrors("Error in getNotifications", e);
 	}
 };

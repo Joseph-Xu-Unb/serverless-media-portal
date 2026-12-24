@@ -2,9 +2,11 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import "./Layout.css";
 import { clearSavedHash } from "../lib/local-storage";
+import { authGet, authPost } from "../lib/auth-fetch";
 import getMe from "../lib/get-me";
 import {
 	BackArrowIcon,
+	BellIcon,
 	HomeTabIcon,
 	SearchIcon,
 	ShortsTabIcon,
@@ -15,6 +17,9 @@ import {
 export default function Layout(props) {
 	const [me, setMe] = useState(null);
 	const [drawerOpen, setDrawerOpen] = useState(false);
+	const [notifOpen, setNotifOpen] = useState(false);
+	const [notifications, setNotifications] = useState([]);
+	const [unreadCount, setUnreadCount] = useState(0);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [searchValue, setSearchValue] = useState("");
 	const [showConfirmSignout, setShowConfirmSignout] = useState(false);
@@ -28,9 +33,41 @@ export default function Layout(props) {
 		localStorage.setItem("smp_theme", theme);
 	}, [theme]);
 
+	const loadNotifications = async () => {
+		const res = await authGet("http://localhost:3001/dev/getNotifications");
+		if (res && res.success) {
+			setNotifications(res.notifications || []);
+			setUnreadCount(res.unreadCount || 0);
+		}
+	};
+
 	useEffect(() => {
-		getMe().then(setMe);
+		getMe().then(user => {
+			setMe(user);
+			if (user) {
+				loadNotifications();
+			}
+		});
 	}, []);
+
+	useEffect(() => {
+		if (!me) return undefined;
+		loadNotifications();
+		const timer = setInterval(loadNotifications, 30000);
+		return () => clearInterval(timer);
+	}, [me, location.pathname]);
+
+	const quickReview = async (videoHash, Action) => {
+		let Reason;
+		if (Action === "reject") {
+			Reason = window.prompt("请输入拒绝原因（可留空）：", "");
+			if (Reason === null) return;
+		}
+		const res = await authPost("http://localhost:3001/dev/moderateVideo", { VideoHash: videoHash, Action, Reason });
+		if (res && res.success) {
+			await loadNotifications();
+		}
+	};
 
 	useEffect(() => {
 		const q = searchParams.get("q") || "";
@@ -98,6 +135,19 @@ export default function Layout(props) {
 							<span className="yt-brand-text">MediaPortal</span>
 						</Link>
 						<div className="yt-header-actions">
+							{me && (
+								<button
+									type="button"
+									className="yt-icon-btn"
+									onClick={() => { setNotifOpen(true); loadNotifications(); }}
+									aria-label="通知"
+								>
+									<BellIcon size={21} />
+									{unreadCount > 0 && (
+										<span className="yt-bell-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+									)}
+								</button>
+							)}
 							<button
 								type="button"
 								className="yt-icon-btn"
@@ -135,6 +185,78 @@ export default function Layout(props) {
 					<span>我</span>
 				</Link>
 			</nav>
+
+			{notifOpen && (
+				<div className="yt-notif-backdrop" onClick={() => setNotifOpen(false)}>
+					<div className="yt-notif-panel" onClick={e => e.stopPropagation()}>
+						<div className="yt-notif-header">
+							<strong>通知 {unreadCount > 0 ? `(${unreadCount})` : ""}</strong>
+							<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+								{me && me.IsAdmin && (
+									<Link
+										to="/moderation"
+										onClick={() => setNotifOpen(false)}
+										style={{ fontSize: 13, fontWeight: 600, color: "#ff0000", textDecoration: "none" }}
+									>
+										进入审核中心 →
+									</Link>
+								)}
+								<button type="button" className="yt-icon-btn" onClick={() => setNotifOpen(false)} aria-label="关闭">
+									✕
+								</button>
+							</div>
+						</div>
+						<div className="yt-notif-list">
+							{notifications.length === 0 ? (
+								<p style={{ textAlign: "center", padding: "32px 16px", color: "var(--text-secondary)", margin: 0, fontSize: 14 }}>
+									暂无新通知
+								</p>
+							) : (
+								notifications.map(item => (
+									<div key={item.Id} className="yt-notif-item">
+										{item.CoverUrl && (
+											<Link to={`/v/${item.VideoHash}`} onClick={() => setNotifOpen(false)}>
+												<img className="yt-notif-thumb" src={item.CoverUrl} alt="" />
+											</Link>
+										)}
+										<div style={{ flex: 1, minWidth: 0 }}>
+											<div style={{ fontSize: 14, fontWeight: 600 }}>{item.Title}</div>
+											<div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 2 }}>{item.Message}</div>
+											<div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+												{item.Type === "pending_review" && item.CanApprove && (
+													<>
+														<button
+															type="button"
+															className="btn btn-sm btn-success"
+															onClick={() => quickReview(item.VideoHash, "approve")}
+														>
+															✓ 通过
+														</button>
+														<button
+															type="button"
+															className="btn btn-sm btn-outline-danger"
+															onClick={() => quickReview(item.VideoHash, "reject")}
+														>
+															✕ 拒绝
+														</button>
+													</>
+												)}
+												<Link
+													to={item.VideoHash ? `/v/${item.VideoHash}` : item.Link}
+													className="btn btn-sm btn-outline-secondary"
+													onClick={() => setNotifOpen(false)}
+												>
+													{item.Type === "pending_review" ? "预览" : "查看"}
+												</Link>
+											</div>
+										</div>
+									</div>
+								))
+							)}
+						</div>
+					</div>
+				</div>
+			)}
 
 			{drawerOpen && (
 				<div className="yt-drawer-backdrop" onClick={() => setDrawerOpen(false)}>

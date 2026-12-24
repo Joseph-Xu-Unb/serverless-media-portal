@@ -147,7 +147,11 @@ export default function Post() {
 					{posted.Status === "failed" && <p>Sorry, this file couldn&apos;t be converted. Please try another.</p>}
 					{posted.Status === "ready" && (
 						<>
-							<p>Your video is ready.</p>
+							<p>
+								{posted.ReviewStatus === "pending"
+									? "视频已上传并转码完成，正在等待管理员审核，通过后将自动发布。"
+									: "Your video is ready."}
+							</p>
 							<p>Choose a cover:</p>
 							<div className="d-flex mb-3">
 								{(posted.CoverOptions || []).map(cover => (

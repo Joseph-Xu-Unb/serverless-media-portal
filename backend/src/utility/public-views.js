@@ -64,6 +64,8 @@ const toVideoView = (video, user, media, owners) => {
 		...view,
 		Hidden: access.isRemoved(video),
 		OwnerBlocked: Boolean(video.OwnerBlocked),
+		ReviewStatus: video.ReviewStatus || "approved",
+		ReviewNote: video.ReviewNote || "",
 		CoverOptions: access.isReady(video)
 			? coverNames(video).map((name, index) => ({ index, url: media.imageUrl(name), selected: name === video.ThumbnailName }))
 			: []

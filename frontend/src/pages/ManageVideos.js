@@ -266,6 +266,7 @@ export default function ManageVideos() {
 		const q = query.trim().toLowerCase();
 		return videos.filter(v => {
 			if (me && me.IsAdmin && tab === "mine" && !v.IsMine) return false;
+			if (me && me.IsAdmin && tab === "pending" && v.ReviewStatus !== "pending") return false;
 			if (!q) return true;
 			return (v.Title || "").toLowerCase().includes(q)
 				|| (v.Description || "").toLowerCase().includes(q)
@@ -342,6 +343,18 @@ export default function ManageVideos() {
 		}
 	};
 
+	const reviewVideo = async (video, Action) => {
+		let Reason;
+		if (Action === "reject") {
+			Reason = window.prompt(`请输入拒绝“${video.Title}”的原因（可留空）：`, "");
+			if (Reason === null) return;
+		}
+		const res = await authPost("http://localhost:3001/dev/moderateVideo", { VideoHash: video.VideoHash, Action, Reason });
+		if (res && res.success) {
+			await load(me);
+		}
+	};
+
 	const deleteVideo = async video => {
 		if (!window.confirm(`确定永久删除视频“${video.Title}”吗？此操作无法撤销。`)) return;
 		const res = await authGet(`http://localhost:3001/dev/deleteVideo?videoHash=${video.VideoHash}`);
@@ -356,6 +369,7 @@ export default function ManageVideos() {
 
 	const isAdmin = Boolean(me && me.IsAdmin);
 	const myCount = videos.filter(v => v.IsMine).length;
+	const pendingCount = videos.filter(v => v.ReviewStatus === "pending").length;
 
 	return (
 		<PageWrapper>
@@ -384,6 +398,9 @@ export default function ManageVideos() {
 					<TabRow>
 						<TabBtn type="button" active={tab === "all"} onClick={() => setTab("all")}>
 							全部视频 ({videos.length})
+						</TabBtn>
+						<TabBtn type="button" active={tab === "pending"} onClick={() => setTab("pending")}>
+							待审核 ({pendingCount})
 						</TabBtn>
 						<TabBtn type="button" active={tab === "mine"} onClick={() => setTab("mine")}>
 							我的视频 ({myCount})
@@ -422,6 +439,12 @@ export default function ManageVideos() {
 								{video.Status && video.Status !== "ready" && (
 									<Pill bg="#fef7e0" color="#b06000">{video.Status === "processing" ? "处理中" : "转码失败"}</Pill>
 								)}
+								{video.ReviewStatus === "pending" && (
+									<Pill bg="#fef7e0" color="#b06000">⏳ 待审核</Pill>
+								)}
+								{video.ReviewStatus === "rejected" && (
+									<Pill bg="#fce8e6" color="#c5221f">✕ 已拒绝{video.ReviewNote ? `：${video.ReviewNote}` : ""}</Pill>
+								)}
 								{video.Hidden && <Pill bg="#fce8e6" color="#c5221f">已隐藏</Pill>}
 								{isAdmin && (video.Tags || []).map(tag => (
 									<Pill key={tag}>#{tag}</Pill>
@@ -429,6 +452,15 @@ export default function ManageVideos() {
 							</div>
 							<BtnRow>
 								<SmallBtn type="button" onClick={() => openEdit(video)}>编辑</SmallBtn>
+								{isAdmin && video.ReviewStatus === "pending" && (
+									<>
+										<SmallBtn type="button" onClick={() => reviewVideo(video, "approve")}>✓ 通过</SmallBtn>
+										<SmallBtn type="button" danger onClick={() => reviewVideo(video, "reject")}>✕ 拒绝</SmallBtn>
+									</>
+								)}
+								{isAdmin && video.ReviewStatus === "rejected" && (
+									<SmallBtn type="button" onClick={() => reviewVideo(video, "approve")}>重新通过</SmallBtn>
+								)}
 								{isAdmin && (
 									<SmallBtn type="button" onClick={() => toggleHide(video)}>
 										{video.Hidden ? "取消隐藏" : "隐藏"}
